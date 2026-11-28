@@ -40,6 +40,140 @@
     }
   </style>
   <link rel="stylesheet" href="css/tailwind.css?v=16">
+  <!-- Floating visitor chat (guest mode). The panel needs fixed geometry
+       (bottom-right anchor, drag resize, full height on phones) that no
+       utility class covers, so it carries a small hand-written layer on top
+       of the compiled Tailwind. Colours come from the site's own tokens, so
+       the panel follows the active theme and skin. -->
+  <style>
+    .visitor-chat-panel {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      width: 400px;
+      height: 560px;
+      max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 32px);
+      overflow: hidden;
+      border: 1px solid rgb(var(--c-border));
+      border-radius: var(--radius-lg);
+      background: rgb(var(--c-surface));
+      box-shadow: 0 24px 48px -24px rgb(var(--c-scrim) / 0.55);
+    }
+    .visitor-chat-panel[hidden] { display: none; }
+    .visitor-chat-panel.is-maximized {
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      left: 12px;
+      width: auto;
+      height: auto;
+      max-width: none;
+      max-height: none;
+    }
+    .visitor-chat-panel.is-minimized { height: auto; width: 320px; }
+    .visitor-chat-panel.is-minimized #visitor-chat-maximize { display: none; }
+    .visitor-chat-panel.is-minimized .visitor-chat-body,
+    .visitor-chat-panel.is-minimized .visitor-chat-status { display: none; }
+    .visitor-chat-panel:not(.is-minimized) .visitor-chat-panel-title { display: none; }
+    .visitor-chat-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgb(var(--c-border));
+      background: rgb(var(--c-surface));
+    }
+    .visitor-chat-panel-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: rgb(var(--c-text));
+    }
+    .visitor-chat-credits {
+      flex: 0 0 auto;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgb(var(--c-accent-soft));
+      color: rgb(var(--c-accent-strong));
+      font-size: 0.6875rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .visitor-chat-credits.is-empty {
+      background: rgb(var(--c-warning-soft));
+      color: rgb(var(--c-warning-text));
+    }
+    .visitor-chat-actions { display: flex; flex: 0 0 auto; gap: 4px; }
+    .visitor-chat-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border: 1px solid rgb(var(--c-border));
+      border-radius: 8px;
+      background: rgb(var(--c-surface));
+      color: rgb(var(--c-text-muted));
+      cursor: pointer;
+    }
+    .visitor-chat-btn:hover { background: rgb(var(--c-surface-2)); color: rgb(var(--c-text)); }
+    .visitor-chat-btn:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
+    .visitor-chat-icon { width: 16px; height: 16px; }
+    .visitor-chat-icon.is-off { display: none; }
+    .visitor-chat-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      height: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    /* The widget paints its own card: inside the panel it must not add a
+       second border, radius or shadow. */
+    .visitor-chat-body.chat-widget { border: 0; border-radius: 0; box-shadow: none; }
+    .visitor-chat-status {
+      margin: 0;
+      padding: 6px 12px;
+      font-size: 0.6875rem;
+      line-height: 1.35;
+      color: rgb(var(--c-text-muted));
+      background: rgb(var(--c-surface));
+    }
+    .visitor-chat-status:empty { display: none; }
+    .visitor-chat-resize {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 20px;
+      height: 20px;
+      cursor: nwse-resize;
+      touch-action: none;
+      background: linear-gradient(135deg, transparent 0 50%, rgb(var(--c-border-strong)) 50% 100%);
+      border-bottom-left-radius: var(--radius-lg);
+    }
+    .visitor-chat-resize:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: -2px; }
+    @media (max-width: 640px) {
+      .visitor-chat-panel {
+        top: 8px;
+        right: 8px;
+        bottom: 8px;
+        left: 8px;
+        width: auto;
+        height: auto;
+        max-width: none;
+        max-height: none;
+      }
+      .visitor-chat-panel.is-minimized {
+        top: auto;
+        left: auto;
+        width: calc(100vw - 16px);
+      }
+    }
+  </style>
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-700 antialiased">
 
@@ -726,7 +860,7 @@
                 </label>
                 <label class="flex flex-col gap-1 text-sm">
                   <span class="font-medium text-slate-700">Correo de contacto <span class="text-slate-400">*</span></span>
-                  <input id="checkout-email" type="email" maxlength="120" autocomplete="email" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none">
+                  <input id="checkout-email" type="text" maxlength="120" autocomplete="email" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none">
                   <span class="text-[11px] text-slate-500">Aquí llega la factura.</span>
                 </label>
               </div>
@@ -958,7 +1092,7 @@
 
               <div>
                 <label for="contact-email" class="block text-sm font-medium text-slate-700">Correo electrónico</label>
-                <input id="contact-email" name="email" type="email" required maxlength="255" autocomplete="email"
+                <input id="contact-email" name="email" type="text" required maxlength="255" autocomplete="email"
                        aria-label="Correo electrónico"
                        placeholder="tucorreo@ejemplo.cl"
                        class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
@@ -1010,7 +1144,7 @@
         <p class="text-sm text-slate-600">Ingresa con tu correo y contraseña.</p>
         <div>
           <label for="login-email" class="block text-sm font-medium text-slate-700">Correo</label>
-          <input id="login-email" type="email" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+          <input id="login-email" type="text" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
                        aria-label="Correo electrónico">
         </div>
         <div>
@@ -1047,7 +1181,7 @@
         <form id="recovery-form" class="mt-2 space-y-3">
           <div>
             <label for="recovery-email" class="block text-sm font-medium text-slate-700">Correo</label>
-            <input id="recovery-email" name="email" type="email" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+            <input id="recovery-email" name="email" type="text" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
                            aria-label="Correo electrónico">
           </div>
           <button type="submit" class="rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700">
@@ -1077,7 +1211,7 @@
         </div>
         <div>
           <label for="reg-email" class="block text-sm font-medium text-slate-700">Correo</label>
-          <input id="reg-email" type="email" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+          <input id="reg-email" type="text" required class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
                        aria-label="Correo electrónico">
         </div>
         <div>
@@ -1211,7 +1345,7 @@
       </div>
       <div class="flex flex-col gap-1.5">
         <label for="email" class="text-sm font-medium text-slate-700">Tu correo</label>
-        <input id="email" type="email" autocomplete="email" required maxlength="255"
+        <input id="email" type="text" autocomplete="email" required maxlength="255"
                class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
                placeholder="tucorreo@ejemplo.com">
       </div>
@@ -1559,7 +1693,7 @@
             </div>
             <div>
               <label for="clients-email" class="text-sm font-medium text-slate-700">Correo (opcional)</label>
-              <input id="clients-email" name="email" type="email" autocomplete="off"
+              <input id="clients-email" name="email" type="text" autocomplete="off"
                      class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
                      placeholder="nombre@correo.cl">
             </div>
@@ -1901,7 +2035,7 @@
           </label>
           <label class="flex flex-col gap-1 text-sm">
             <span class="font-medium text-slate-700">Correo de contacto <span class="text-slate-400">*</span></span>
-            <input id="topup-email" type="email" maxlength="120" autocomplete="email" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none">
+            <input id="topup-email" type="text" maxlength="120" autocomplete="email" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-blue-400 focus:outline-none">
             <span class="text-[11px] text-slate-500">Aquí llega la factura.</span>
           </label>
         </div>
@@ -2058,7 +2192,7 @@
 
             <div class="flex flex-col gap-1">
               <label for="profile-email" class="text-sm font-medium text-slate-700">Correo</label>
-              <input id="profile-email" type="email" readonly disabled
+              <input id="profile-email" type="text" readonly disabled
                      aria-describedby="profile-email-hint"
                      class="w-full max-w-md rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
               <p id="profile-email-hint" class="text-xs text-slate-500">
@@ -2976,7 +3110,7 @@
 
 </template>
 
-  <script type="module" src="./js/app.js?v=15"></script>
+  <script type="module" src="./js/app.js?v=16"></script>
 <!-- Modal de historial de consultas -->
 <div id="history-modal" class="fixed inset-0 bg-black/40 backdrop-blur z-50 hidden items-center justify-center">
   <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6 max-h-[80vh] overflow-y-auto">
@@ -2996,6 +3130,35 @@
     </div>
   </div>
 </div>
+
+  <!-- Floating visitor chat (guest mode).
+       A floating surface over the landing — not a launcher bubble: it is
+       visible from the start and can be minimized, maximized and resized.
+       It is shown ONLY while there is NO session: app.js owns the session
+       (getAuth().fetchMe()) and calls visitor-chat-panel.setVisitorChatSession()
+       on every login/logout, so a signed-in person never sees it. -->
+  <div id="visitor-chat-panel" class="visitor-chat-panel" role="dialog" aria-label="Chat de consultas legales para visitantes" hidden>
+    <div class="visitor-chat-bar">
+      <p class="visitor-chat-panel-title" id="visitor-chat-title">Consultas legales</p>
+      <span class="visitor-chat-credits" id="visitor-chat-credits" title="Créditos de cortesía que te quedan en este chat">Créditos de cortesía</span>
+      <div class="visitor-chat-actions">
+        <button type="button" class="visitor-chat-btn" id="visitor-chat-minimize" aria-label="Minimizar el chat de consultas" title="Minimizar">
+          <svg class="visitor-chat-icon" id="visitor-chat-icon-minimize" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></svg>
+          <svg class="visitor-chat-icon is-off" id="visitor-chat-icon-restore" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+        </button>
+        <button type="button" class="visitor-chat-btn" id="visitor-chat-maximize" aria-label="Maximizar el chat de consultas" title="Maximizar">
+          <svg class="visitor-chat-icon" id="visitor-chat-icon-maximize" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <svg class="visitor-chat-icon is-off" id="visitor-chat-icon-unmaximize" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="visitor-chat-body" id="visitor-chat-body"></div>
+    <p class="visitor-chat-status" id="visitor-chat-status" role="status"></p>
+    <div class="visitor-chat-resize" id="visitor-chat-resize" role="separator" aria-label="Ajustar el tamaño del chat" aria-orientation="horizontal" aria-valuemin="320" aria-valuemax="760" aria-valuenow="400" tabindex="0"></div>
+    <p class="sr-only" id="visitor-chat-live" aria-live="polite" aria-atomic="true"></p>
+  </div>
+
+  <script type="module" src="./js/visitor-chat-panel.js?v=1"></script>
 
 </body>
 </html>

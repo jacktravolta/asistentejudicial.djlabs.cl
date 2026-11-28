@@ -372,6 +372,10 @@ export function mountChat(container, options = {}) {
     balance: null,
     // HISTORIAL SIMPLE: últimas 3 consultas (para navegación rápida)
     queryHistory: [],
+    // Recent turns kept in memory for the VISITOR (no server-side thread):
+    // they travel with the next request so the assistant keeps the context
+    // and does not introduce itself again on every answer.
+    turnHistory: [],
   };
 
   // Rebind a legacy or externally selected id to the current user as soon as
@@ -2270,6 +2274,14 @@ export function mountChat(container, options = {}) {
         const body = {
           question,
           ...(conversationId ? { conversation_id: conversationId } : {}),
+          // A visitor has no thread on the server: the recent turns travel
+          // with the request so the assistant keeps the context (and does
+          // not introduce itself again on every answer). The server caps the
+          // history at 6 turns and 800 chars per turn, and ignores it for a
+          // signed-in caller (that one has the real thread on the server).
+          ...(currentUserId() === '' && state.turnHistory.length > 0
+            ? { history: state.turnHistory.slice(-6) }
+            : {}),
           // Host-injected extra fields (e.g. dev-only per-request heart).
           ...(options.extraBody || {}),
         };
@@ -2320,6 +2332,18 @@ export function mountChat(container, options = {}) {
       storeConversationId(state.conversationId);
       state.authenticated = typeof data.balance === 'number';
       sessionAuthenticated = state.authenticated;
+
+      // Visitor memory: the last turns travel with the next request. A
+      // signed-in caller has the real thread on the server, so its history
+      // is never duplicated here.
+      if (currentUserId() === '' && typeof data.answer === 'string' && data.answer.trim() !== '') {
+        state.turnHistory = [
+          ...state.turnHistory,
+          { role: 'user', content: String(question).slice(0, 800) },
+          { role: 'assistant', content: data.answer.slice(0, 800) },
+        ].slice(-6);
+      }
+
       if (state.authenticated) {
         // Primera respuesta autenticada: recupera el contexto desde la API
         // (por ejemplo, en un dispositivo nuevo) sin pisar el local.
