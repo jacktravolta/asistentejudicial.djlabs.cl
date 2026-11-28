@@ -1774,7 +1774,11 @@ export function mountChat(container, options = {}) {
 
   // Botón STOP flotante: visible solo mientras la locución suena.
   function showStopButton() {
-    if (document.getElementById('tts-stop-btn')) return;
+    const existing = document.getElementById('tts-stop-btn');
+    if (existing) {
+      positionStopButton(existing);
+      return;
+    }
     const btn = el('button', {
       id: 'tts-stop-btn',
       type: 'button',
@@ -1801,11 +1805,96 @@ export function mountChat(container, options = {}) {
       enableTtsButtons();
     };
     document.body.append(btn);
+    positionStopButton(btn);
+    watchStopButtonLayout();
   }
 
   function hideStopButton() {
     const b = document.getElementById('tts-stop-btn');
     if (b) b.remove();
+    unwatchStopButtonLayout();
+  }
+
+  /**
+   * The stop button is fixed to the viewport, so on a chat anchored to the
+   * bottom-right (the floating panel, which fills the viewport on phones) it
+   * lands exactly on top of the send button and hides the send icon.
+   *
+   * Rule: keep the plain corner while it does not cover the send button;
+   * when it would, park it right ABOVE the chat input row instead. The input
+   * row always sits below the send button, so the icon stays reachable.
+   */
+  function positionStopButton(btn) {
+    if (!btn) return;
+
+    const viewportH = window.innerHeight || 0;
+    const viewportW = window.innerWidth || 0;
+    const sendRect = sendButton.getBoundingClientRect();
+    const formRect = form.getBoundingClientRect();
+
+    const overlaps = (a, b) => !(
+      a.right <= b.left || a.left >= b.right
+      || a.bottom <= b.top || a.top >= b.bottom
+    );
+
+    // Corner position first: the common case (chat in the middle of the page)
+    // keeps the button exactly where it always was.
+    btn.style.bottom = '';
+    btn.style.right = '';
+    const cornerRect = btn.getBoundingClientRect();
+    const sendOnScreen = sendRect.width > 0 && sendRect.height > 0
+      && sendRect.right > 0 && sendRect.left < viewportW
+      && sendRect.bottom > 0 && sendRect.top < viewportH;
+
+    if (!sendOnScreen || !overlaps(cornerRect, sendRect)) {
+      return;
+    }
+
+    // The corner would cover the send icon: move the button above the input
+    // row (the chat composer), which is always below the send button.
+    if (formRect.height <= 0 || formRect.bottom < 0 || formRect.top > viewportH) {
+      return;
+    }
+
+    let bottom = Math.max(16, Math.round(viewportH - formRect.top + 8));
+    btn.style.bottom = `${bottom}px`;
+    btn.style.right = '16px';
+
+    // Safety net: if it still overlaps, keep pushing it up.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const btnRect = btn.getBoundingClientRect();
+      if (!overlaps(btnRect, sendRect)) {
+        return;
+      }
+      bottom += Math.max(8, sendRect.height + 8);
+      btn.style.bottom = `${bottom}px`;
+    }
+  }
+
+  // The composer moves when the panel is maximized, resized or the window
+  // changes: re-park the stop button while the audio is playing.
+  let stopLayoutObserver = null;
+
+  function watchStopButtonLayout() {
+    window.addEventListener('resize', handleStopLayoutChange);
+    if (!stopLayoutObserver && typeof ResizeObserver !== 'undefined') {
+      stopLayoutObserver = new ResizeObserver(() => {
+        positionStopButton(document.getElementById('tts-stop-btn'));
+      });
+      stopLayoutObserver.observe(form);
+    }
+  }
+
+  function unwatchStopButtonLayout() {
+    window.removeEventListener('resize', handleStopLayoutChange);
+    if (stopLayoutObserver) {
+      stopLayoutObserver.disconnect();
+      stopLayoutObserver = null;
+    }
+  }
+
+  function handleStopLayoutChange() {
+    positionStopButton(document.getElementById('tts-stop-btn'));
   }
 
   function speakText(text) {
