@@ -530,7 +530,7 @@ export function mountChat(container, options = {}) {
 
   // ----- Message list: centered column, scrollbars hidden (native feel) -----
   const list = el('div', {
-    class: 'chat-messages mx-auto w-full max-w-4xl flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-smooth',
+    class: 'chat-messages mx-auto w-full max-w-4xl flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
   });
 
   // ----- Input bar (pill with action icons) -----
@@ -1215,6 +1215,22 @@ export function mountChat(container, options = {}) {
     return list.scrollHeight - list.scrollTop - list.clientHeight <= 90;
   }
 
+  // Appends a row to the message list and keeps the view at the bottom when
+  // the user was already there: if they scrolled up to re-read, don't yank
+  // them down.
+  //
+  // The test runs BEFORE the append on purpose: a new row (answer, typing
+  // dots, token line) is usually taller than the near-bottom threshold, so
+  // testing afterwards would read that growth as "the user scrolled up" and
+  // freeze the list right before the answer starts being typed.
+  function appendRow(row) {
+    const wasNearBottom = nearBottom();
+    list.append(row);
+    if (wasNearBottom) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }
+
   // Número de frases del texto (separa por . ! ? … y saltos de línea).
   function countSentences(t) {
     const parts = (t || '')
@@ -1383,14 +1399,7 @@ export function mountChat(container, options = {}) {
       row.append(content);
     }
 
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
 
     // — Editar: bot abre el modal del editor (descarga TXT/DOCX/PDF 1 crédito); user edita inline —
     editBtn?.addEventListener('click', (e) => {
@@ -2174,14 +2183,7 @@ export function mountChat(container, options = {}) {
     }
     content.append(bubble);
     row.append(botAvatarNode(state.botAvatar, 'sm'), content);
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
     return row;
   }
 
@@ -2457,14 +2459,7 @@ export function mountChat(container, options = {}) {
 
     box.textContent = `📊 Tokens: in=${monitoring.input_tokens ?? 0} out=${monitoring.output_tokens ?? 0} total=${total}` + (cost ? ` · Costo real: ${cost}` : '');
     row.append(box);
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
   }
 
   /**
@@ -2498,14 +2493,7 @@ export function mountChat(container, options = {}) {
 
     details.append(sysLabel, sysPre, userLabel, userPre);
     row.append(details);
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
   }
 
   return {
