@@ -2538,7 +2538,7 @@ async function saveSessionContextRemote(context) {
 let sessionAuthenticated = false;
 
 let storedSession = { caseId: null, lastUpdate: null };
-const SESSION_API = '/api/session-context';
+const SESSION_API = apiUrl('/session-context');
 
 // Cargar desde localStorage primero (siempre disponible, cero latency)
 function loadSessionContext() {
