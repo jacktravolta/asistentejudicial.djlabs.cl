@@ -74,11 +74,45 @@
       max-width: none;
       max-height: none;
     }
-    .visitor-chat-panel.is-minimized { height: auto; width: 320px; }
-    .visitor-chat-panel.is-minimized #visitor-chat-maximize { display: none; }
-    .visitor-chat-panel.is-minimized .visitor-chat-body,
-    .visitor-chat-panel.is-minimized .visitor-chat-status { display: none; }
+    /* Collapsed state: the panel is hidden and the round launcher takes
+       over. The `is-minimized` class stays as the state marker (the
+       launcher restores the panel). */
     .visitor-chat-panel:not(.is-minimized) .visitor-chat-panel-title { display: none; }
+    /* Round launcher: the ONLY surface of the chat until the visitor
+       clicks it. It sits above the page content (the header is z-40 and
+       the panel itself z-45). */
+    .visitor-chat-launcher {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 46;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 60px;
+      height: 60px;
+      padding: 0;
+      border: 2px solid rgb(var(--c-accent));
+      border-radius: 9999px;
+      background: #fff;
+      box-shadow: 0 14px 30px -12px rgb(var(--c-scrim) / 0.55);
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 160ms ease, box-shadow 160ms ease;
+    }
+    .visitor-chat-launcher[hidden] { display: none; }
+    .visitor-chat-launcher:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 36px -12px rgb(var(--c-scrim) / 0.6);
+    }
+    .visitor-chat-launcher:active { transform: translateY(0) scale(0.97); }
+    .visitor-chat-launcher:focus-visible { outline: 3px solid rgb(var(--c-accent)); outline-offset: 3px; }
+    .visitor-chat-launcher img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 9999px;
+    }
     .visitor-chat-bar {
       display: flex;
       align-items: center;
@@ -167,10 +201,11 @@
         max-width: none;
         max-height: none;
       }
-      .visitor-chat-panel.is-minimized {
-        top: auto;
-        left: auto;
-        width: calc(100vw - 16px);
+      .visitor-chat-launcher {
+        right: 12px;
+        bottom: 12px;
+        width: 56px;
+        height: 56px;
       }
     }
   </style>
@@ -3132,11 +3167,14 @@
 </div>
 
   <!-- Floating visitor chat (guest mode).
-       A floating surface over the landing — not a launcher bubble: it is
-       visible from the start and can be minimized, maximized and resized.
-       It is shown ONLY while there is NO session: app.js owns the session
-       (getAuth().fetchMe()) and calls visitor-chat-panel.setVisitorChatSession()
-       on every login/logout, so a signed-in person never sees it. -->
+       The panel is a floating surface over the landing: it can be
+       maximized and resized. It starts COLLAPSED — the round launcher
+       below is the only thing on screen — and the click that opens it is
+       the user gesture the browser needs to speak the welcome.
+       Both the panel and the launcher are shown ONLY while there is NO
+       session: app.js owns the session (getAuth().fetchMe()) and calls
+       visitor-chat-panel.setVisitorChatSession() on every login/logout,
+       so a signed-in person never sees them. -->
   <div id="visitor-chat-panel" class="visitor-chat-panel" role="dialog" aria-label="Chat de consultas legales para visitantes" hidden>
     <div class="visitor-chat-bar">
       <p class="visitor-chat-panel-title" id="visitor-chat-title">Consultas legales</p>
@@ -3157,6 +3195,13 @@
     <div class="visitor-chat-resize" id="visitor-chat-resize" role="separator" aria-label="Ajustar el tamaño del chat" aria-orientation="horizontal" aria-valuemin="320" aria-valuemax="760" aria-valuenow="400" tabindex="0"></div>
     <p class="sr-only" id="visitor-chat-live" aria-live="polite" aria-atomic="true"></p>
   </div>
+
+  <!-- Round launcher of the floating visitor chat (guest mode). It is the
+       collapsed state of the panel: the visitor clicks it and the panel
+       opens (the welcome is spoken inside that same gesture). -->
+  <button type="button" class="visitor-chat-launcher" id="visitor-chat-launcher" aria-label="Abrir el chat de consultas legales" title="Abrir el chat de consultas legales" aria-expanded="false" aria-controls="visitor-chat-panel" hidden>
+    <img src="img/ai-abogada.svg" alt="" width="60" height="60">
+  </button>
 
   <script type="module" src="./js/visitor-chat-panel.js?v=1"></script>
 

@@ -12,6 +12,13 @@
 // setVisitorChatSession(true|false) whenever it changes, so the panel
 // follows every login/logout without a page reload.
 //
+// Collapsed by default (owner): a visitor lands on a ROUND LAUNCHER, not on
+// the panel. The click that opens the panel is the user gesture the browser
+// needs to speak the welcome: the widget mounts (and the greeting is
+// rendered and spoken) inside that gesture. Minimizing collapses the panel
+// back to the launcher; the widget stays mounted, so the conversation
+// survives the collapse.
+//
 // No build step: the panel's own CSS lives in a small <style> block in
 // index.html and uses the site's design tokens, so it follows the theme.
 
@@ -19,6 +26,7 @@ import { apiUrl } from './api-base.js';
 import { resolveHeart } from './heart.js?v=1';
 
 const PANEL_ID = 'visitor-chat-panel';
+const LAUNCHER_ID = 'visitor-chat-launcher';
 const BODY_ID = 'visitor-chat-body';
 const CREDITS_ID = 'visitor-chat-credits';
 const STATUS_ID = 'visitor-chat-status';
@@ -31,6 +39,17 @@ const ICON_MINIMIZE = 'visitor-chat-icon-minimize';
 const ICON_RESTORE = 'visitor-chat-icon-restore';
 const ICON_MAXIMIZE = 'visitor-chat-icon-maximize';
 const ICON_UNMAXIMIZE = 'visitor-chat-icon-unmaximize';
+
+// The greeting the widget renders when it mounts. It is a constant so the
+// panel can speak exactly the same text it puts on screen.
+const WELCOME_MESSAGE =
+  'Hola. Cuéntame tu consulta legal aquí. Si prefieres, también puedo ayudarte a dejar tus datos para agendar una reunión con el abogado de Fenix Legal. Tienes créditos de cortesía para conversar: los verás en el contador de arriba.';
+
+// Voice preferences owned by chat-widget.js (same storage keys): the master
+// gate and the auto-read gate. The panel reads them so the greeting stays
+// silent for a visitor who turned the voice off.
+const VOICE_ENABLED_KEY = 'aj:tts_enabled';
+const VOICE_AUTO_KEY = 'aj:tts_auto';
 
 // Sensible bounds for the drag handle: the panel stays usable and never
 // grows past the viewport.
@@ -60,6 +79,7 @@ let signedIn = null;
 let previousFocus = null;
 let lastSize = null;
 let conversationSnapshot = null;
+let welcomeSpoken = false;
 
 /**
  * Reads the conversation pointer the signed-in chat uses.
@@ -128,6 +148,7 @@ function panelNodes() {
 
   nodes = {
     root,
+    launcher: byId(LAUNCHER_ID),
     body: byId(BODY_ID),
     credits: byId(CREDITS_ID),
     status: byId(STATUS_ID),
@@ -149,13 +170,20 @@ function panelNodes() {
 function wireControls() {
   const panel = nodes;
 
+  // The launcher opens the panel. It is a real <button>: the keyboard
+  // works, and the click is the user gesture the browser needs to speak
+  // the welcome.
+  if (panel.launcher) {
+    panel.launcher.addEventListener('click', () => {
+      openPanel();
+    });
+  }
+
   if (panel.minimize) {
+    // Minimizing collapses the panel back to the round launcher (the
+    // widget stays mounted: the conversation is not lost).
     panel.minimize.addEventListener('click', () => {
-      if (panel.root.classList.contains('is-minimized')) {
-        restorePanel();
-      } else {
-        minimizePanel();
-      }
+      collapsePanel();
     });
   }
 
@@ -175,7 +203,7 @@ function wireControls() {
         return; // the widget's own overlay owns the key
       }
       event.stopPropagation();
-      minimizePanel();
+      collapsePanel();
     }
   });
 
@@ -196,7 +224,7 @@ function wireControls() {
     if (active && active.closest && active.closest('[role="dialog"][aria-modal="true"]')) {
       return;
     }
-    minimizePanel();
+    collapsePanel();
   });
 
   // The registration link of the exhausted message opens the site's own
@@ -252,9 +280,13 @@ function isModalOpen() {
 }
 
 /**
- * Shows the panel and mounts the widget in visitor mode.
+ * Opens the panel: the visitor clicked the round launcher.
+ *
+ * The widget is mounted HERE, inside the click gesture: the welcome
+ * message is rendered (and spoken) while the browser still accepts the
+ * user activation that opened the panel.
  */
-function showPanel() {
+function openPanel() {
   const panel = panelNodes();
   if (!panel) {
     return;
@@ -266,12 +298,17 @@ function showPanel() {
   }
 
   panel.root.hidden = false;
-  panel.root.classList.remove('is-maximized');
+  panel.root.classList.remove('is-minimized');
+  restoreSize();
+  hideLauncher();
+  updateControlLabels();
 
   void mountWidget().then(() => {
     focusInput();
   });
   void checkService();
+
+  speakWelcome();
 }
 
 /**
@@ -296,6 +333,10 @@ async function checkService() {
   }
 }
 
+/**
+ * Hides the whole chat surface (panel AND launcher): the visitor has a
+ * session, so the guest chat must not be on screen.
+ */
 function hidePanel() {
   const panel = panelNodes();
   if (!panel) {
@@ -305,7 +346,35 @@ function hidePanel() {
   panel.root.classList.remove('is-maximized', 'is-minimized');
   panel.root.style.width = '';
   panel.root.style.height = '';
+  if (panel.launcher) {
+    panel.launcher.hidden = true;
+    panel.launcher.setAttribute('aria-expanded', 'false');
+  }
   updateControlLabels();
+}
+
+/**
+ * Shows the round launcher: the collapsed state of the chat.
+ */
+function showLauncher() {
+  const panel = panelNodes();
+  if (!panel || !panel.launcher) {
+    return;
+  }
+  panel.launcher.hidden = false;
+  panel.launcher.setAttribute('aria-expanded', 'false');
+}
+
+/**
+ * Hides the round launcher: the panel took its place.
+ */
+function hideLauncher() {
+  const panel = panelNodes();
+  if (!panel || !panel.launcher) {
+    return;
+  }
+  panel.launcher.hidden = true;
+  panel.launcher.setAttribute('aria-expanded', 'true');
 }
 
 /**
@@ -328,6 +397,7 @@ function destroyWidget() {
   }
   widget = null;
   mountPromise = null;
+  welcomeSpoken = false;
   if (nodes && nodes.body) {
     nodes.body.replaceChildren();
   }
@@ -378,8 +448,7 @@ function mountWidget() {
       widget = mod.mountChat(panel.body, {
         title: 'Consultas legales',
         placeholder: 'Escribe tu consulta…',
-        welcomeMessage:
-          'Hola. Cuéntame tu consulta legal aquí. Si prefieres, también puedo ayudarte a dejar tus datos para agendar una reunión con el abogado de Fenix Legal. Tienes créditos de cortesía para conversar: los verás en el contador de arriba.',
+        welcomeMessage: WELCOME_MESSAGE,
         // The server owns the allowance: the widget reports what is left.
         onBalanceChange: (balance) => setCredits(balance),
         extraBody: { heart },
@@ -507,27 +576,116 @@ function focusInput() {
   }
 }
 
-function minimizePanel() {
-  const panel = panelNodes();
-  if (!panel || panel.root.hidden || panel.root.classList.contains('is-minimized')) {
+/**
+ * Speaks the welcome the first time the panel opens.
+ *
+ * The browser only lets the page speak after a user gesture, and the click
+ * on the launcher IS that gesture: the greeting is spoken from the click
+ * handler, not from the page load. The visitor's own voice preferences
+ * (owned by chat-widget.js) are respected.
+ */
+function speakWelcome() {
+  if (welcomeSpoken) {
+    return;
+  }
+  welcomeSpoken = true;
+
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance !== 'function') {
+    return;
+  }
+  if (!voiceAllowed()) {
     return;
   }
 
-  // The size the visitor chose is kept for the next restore.
-  const rect = panel.root.getBoundingClientRect();
-  lastSize = { width: rect.width, height: rect.height };
+  try {
+    const utter = new SpeechSynthesisUtterance(WELCOME_MESSAGE);
+    utter.lang = 'es-CL';
+    const voice = pickSpanishVoice();
+    if (voice) {
+      utter.voice = voice;
+    }
+    utter.rate = 1;
+    utter.pitch = 1;
+    utter.volume = 1;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  } catch (_) {
+    // A browser without voices is not an error: the text is on screen anyway.
+  }
+}
 
+/**
+ * True when the visitor left the voice enabled. Same preferences as
+ * chat-widget.js: the master gate and the auto-read gate.
+ *
+ * @returns {boolean}
+ */
+function voiceAllowed() {
+  try {
+    if (localStorage.getItem(VOICE_ENABLED_KEY) === '0') {
+      return false;
+    }
+    if (localStorage.getItem(VOICE_AUTO_KEY) === '0') {
+      return false;
+    }
+  } catch (_) {
+    // Storage blocked: the voice stays on (same default as chat-widget.js).
+  }
+  return true;
+}
+
+/**
+ * Picks a Spanish voice for the greeting.
+ *
+ * @returns {SpeechSynthesisVoice|null}
+ */
+function pickSpanishVoice() {
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    const spanish = voices.filter((voice) => voice && /^es\b/i.test(voice.lang || ''));
+    return spanish.find((voice) => /^es-CL/i.test(voice.lang || '')) || spanish[0] || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Collapses the panel back to the round launcher.
+ *
+ * The widget stays mounted inside the hidden panel: the conversation
+ * survives the collapse and comes back with the same size.
+ */
+function collapsePanel() {
+  const panel = panelNodes();
+  if (!panel) {
+    return;
+  }
+
+  const wasOpen = !panel.root.hidden;
+  if (wasOpen) {
+    // The size the visitor chose is kept for the next restore.
+    const rect = panel.root.getBoundingClientRect();
+    lastSize = {
+      width: rect.width,
+      height: rect.height,
+      maximized: panel.root.classList.contains('is-maximized'),
+    };
+  }
+
+  panel.root.hidden = true;
   panel.root.classList.add('is-minimized');
   panel.root.classList.remove('is-maximized');
-  panel.root.style.width = '';
-  panel.root.style.height = '';
+  showLauncher();
   updateControlLabels();
 
-  // The focus goes back where it came from, or to the button that re-opens
-  // the panel.
-  const target = previousFocus && document.contains(previousFocus)
-    ? previousFocus
-    : panel.minimize;
+  if (!wasOpen) {
+    return; // nothing was open: the page load must not steal the focus
+  }
+
+  // The focus follows the panel: the launcher is the control that re-opens
+  // it (a hidden panel must not keep the focus).
+  const target = panel.launcher
+    || (previousFocus && document.contains(previousFocus) ? previousFocus : panel.minimize);
   if (target && typeof target.focus === 'function') {
     try {
       target.focus({ preventScroll: true });
@@ -537,18 +695,23 @@ function minimizePanel() {
   }
 }
 
-function restorePanel() {
+/**
+ * Restores the size the panel had when it was collapsed.
+ */
+function restoreSize() {
   const panel = panelNodes();
-  if (!panel) {
+  if (!panel || !lastSize) {
     return;
   }
-  panel.root.classList.remove('is-minimized');
-  if (lastSize) {
-    panel.root.style.width = lastSize.width + 'px';
-    panel.root.style.height = lastSize.height + 'px';
+  if (lastSize.maximized) {
+    panel.root.classList.add('is-maximized');
+    panel.root.style.width = '';
+    panel.root.style.height = '';
+    return;
   }
-  updateControlLabels();
-  focusInput();
+  panel.root.classList.remove('is-maximized');
+  panel.root.style.width = lastSize.width + 'px';
+  panel.root.style.height = lastSize.height + 'px';
 }
 
 function toggleMaximize() {
@@ -718,7 +881,7 @@ function applySize(width, height) {
 function openRegistration() {
   // The panel steps aside first: the visitor is going to the registration
   // form, and the focus must land there (not on the panel).
-  minimizePanel();
+  collapsePanel();
 
   const section = byId('login-section');
   if (!section) {
@@ -775,7 +938,10 @@ export function setVisitorChatSession(hasSession) {
     hidePanel();
     return;
   }
-  showPanel();
+  // A visitor starts with the panel COLLAPSED: only the round launcher is
+  // on screen, and the click that opens it is the user gesture the browser
+  // needs to speak the welcome.
+  collapsePanel();
 }
 
 /**
