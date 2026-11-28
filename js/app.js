@@ -54,9 +54,44 @@ let chatWidgetMod = null;
 
 async function getChatWidget() {
   if (!chatWidgetMod) {
-    chatWidgetMod = await import('./chat-widget.js?v=13');
+    chatWidgetMod = await import('./chat-widget.js?v=15');
   }
   return chatWidgetMod;
+}
+
+// Floating visitor chat (guest mode): the panel is shown ONLY while there is
+// NO session (owner decision). The session is the app's own — the same
+// getAuth().fetchMe() call — so the panel follows every login/logout without
+// a page reload. The module owns the panel itself; the app only tells it
+// which mode it is in.
+let visitorChatMod = null;
+let visitorChatPromise = null;
+
+async function getVisitorChat() {
+  if (!visitorChatMod) {
+    if (!visitorChatPromise) {
+      visitorChatPromise = import('./visitor-chat-panel.js?v=1').then((mod) => {
+        visitorChatMod = mod;
+        return mod;
+      });
+    }
+    await visitorChatPromise;
+  }
+  return visitorChatMod;
+}
+
+/**
+ * Tells the visitor chat panel which mode it is in.
+ *
+ * @param {boolean} hasSession  true when the person is signed in.
+ */
+async function setVisitorChatSession(hasSession) {
+  try {
+    const mod = await getVisitorChat();
+    mod.setVisitorChatSession(hasSession);
+  } catch (e) {
+    console.error('[App] Failed to update the visitor chat panel:', e);
+  }
 }
 
 // Collapsible cards remember their open state per data-open-key (same
@@ -654,6 +689,10 @@ function populateUserUI(session) {
   const user = session && session.user ? session.user : null;
   currentUser = user;
 
+  // A session exists from now on: the visitor chat panel (guest mode) must
+  // not be on screen. The signed-in chat, with the real wallet, takes over.
+  setVisitorChatSession(true);
+
   const isAdmin = !!user && user.role === 'admin';
   for (const id of ['nav-admin', 'nav-admin-mobile']) {
     const el = $id(id);
@@ -854,7 +893,7 @@ function ensureChat() {
   // The API refuses to guess the heart: without it the chat is rejected with
   // HEART_REQUIRED. Resolve it here so the widget sends it on the question,
   // the quote/charge and its own attachment ingest.
-  Promise.all([import('./chat-widget.js?v=13'), resolveHeart()])
+  Promise.all([import('./chat-widget.js?v=15'), resolveHeart()])
     .then(([m, heart]) => {
       container.replaceChildren();
       chatWidget = m.mountChat(container, {
@@ -1044,6 +1083,8 @@ async function doLogout() {
   if (container) {
     container.replaceChildren();
   }
+  // No session anymore: the visitor chat panel (guest mode) comes back.
+  setVisitorChatSession(false);
   showLanding();
 }
 
@@ -1453,6 +1494,9 @@ async function boot() {
     } else {
       showLanding();
     }
+    // No session: this is a visitor, so the floating guest chat belongs on
+    // the landing.
+    setVisitorChatSession(false);
     // reseller-system: quien abre un enlace de invitación (?ref=CODE) cae
     // directo en el formulario de registro, con el código recordado para que
     // sobreviva la navegación por la landing antes de registrarse.

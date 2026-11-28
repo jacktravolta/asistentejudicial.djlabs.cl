@@ -372,6 +372,10 @@ export function mountChat(container, options = {}) {
     balance: null,
     // HISTORIAL SIMPLE: últimas 3 consultas (para navegación rápida)
     queryHistory: [],
+    // Recent turns kept in memory for the VISITOR (no server-side thread):
+    // they travel with the next request so the assistant keeps the context
+    // and does not introduce itself again on every answer.
+    turnHistory: [],
   };
 
   // Rebind a legacy or externally selected id to the current user as soon as
@@ -526,7 +530,7 @@ export function mountChat(container, options = {}) {
 
   // ----- Message list: centered column, scrollbars hidden (native feel) -----
   const list = el('div', {
-    class: 'chat-messages mx-auto w-full max-w-4xl flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-smooth',
+    class: 'chat-messages mx-auto w-full max-w-4xl flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
   });
 
   // ----- Input bar (pill with action icons) -----
@@ -1211,6 +1215,22 @@ export function mountChat(container, options = {}) {
     return list.scrollHeight - list.scrollTop - list.clientHeight <= 90;
   }
 
+  // Appends a row to the message list and keeps the view at the bottom when
+  // the user was already there: if they scrolled up to re-read, don't yank
+  // them down.
+  //
+  // The test runs BEFORE the append on purpose: a new row (answer, typing
+  // dots, token line) is usually taller than the near-bottom threshold, so
+  // testing afterwards would read that growth as "the user scrolled up" and
+  // freeze the list right before the answer starts being typed.
+  function appendRow(row) {
+    const wasNearBottom = nearBottom();
+    list.append(row);
+    if (wasNearBottom) {
+      list.scrollTop = list.scrollHeight;
+    }
+  }
+
   // Número de frases del texto (separa por . ! ? … y saltos de línea).
   function countSentences(t) {
     const parts = (t || '')
@@ -1379,14 +1399,7 @@ export function mountChat(container, options = {}) {
       row.append(content);
     }
 
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
 
     // — Editar: bot abre el modal del editor (descarga TXT/DOCX/PDF 1 crédito); user edita inline —
     editBtn?.addEventListener('click', (e) => {
@@ -1761,7 +1774,11 @@ export function mountChat(container, options = {}) {
 
   // Botón STOP flotante: visible solo mientras la locución suena.
   function showStopButton() {
-    if (document.getElementById('tts-stop-btn')) return;
+    const existing = document.getElementById('tts-stop-btn');
+    if (existing) {
+      positionStopButton(existing);
+      return;
+    }
     const btn = el('button', {
       id: 'tts-stop-btn',
       type: 'button',
@@ -1788,11 +1805,96 @@ export function mountChat(container, options = {}) {
       enableTtsButtons();
     };
     document.body.append(btn);
+    positionStopButton(btn);
+    watchStopButtonLayout();
   }
 
   function hideStopButton() {
     const b = document.getElementById('tts-stop-btn');
     if (b) b.remove();
+    unwatchStopButtonLayout();
+  }
+
+  /**
+   * The stop button is fixed to the viewport, so on a chat anchored to the
+   * bottom-right (the floating panel, which fills the viewport on phones) it
+   * lands exactly on top of the send button and hides the send icon.
+   *
+   * Rule: keep the plain corner while it does not cover the send button;
+   * when it would, park it right ABOVE the chat input row instead. The input
+   * row always sits below the send button, so the icon stays reachable.
+   */
+  function positionStopButton(btn) {
+    if (!btn) return;
+
+    const viewportH = window.innerHeight || 0;
+    const viewportW = window.innerWidth || 0;
+    const sendRect = sendButton.getBoundingClientRect();
+    const formRect = form.getBoundingClientRect();
+
+    const overlaps = (a, b) => !(
+      a.right <= b.left || a.left >= b.right
+      || a.bottom <= b.top || a.top >= b.bottom
+    );
+
+    // Corner position first: the common case (chat in the middle of the page)
+    // keeps the button exactly where it always was.
+    btn.style.bottom = '';
+    btn.style.right = '';
+    const cornerRect = btn.getBoundingClientRect();
+    const sendOnScreen = sendRect.width > 0 && sendRect.height > 0
+      && sendRect.right > 0 && sendRect.left < viewportW
+      && sendRect.bottom > 0 && sendRect.top < viewportH;
+
+    if (!sendOnScreen || !overlaps(cornerRect, sendRect)) {
+      return;
+    }
+
+    // The corner would cover the send icon: move the button above the input
+    // row (the chat composer), which is always below the send button.
+    if (formRect.height <= 0 || formRect.bottom < 0 || formRect.top > viewportH) {
+      return;
+    }
+
+    let bottom = Math.max(16, Math.round(viewportH - formRect.top + 8));
+    btn.style.bottom = `${bottom}px`;
+    btn.style.right = '16px';
+
+    // Safety net: if it still overlaps, keep pushing it up.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const btnRect = btn.getBoundingClientRect();
+      if (!overlaps(btnRect, sendRect)) {
+        return;
+      }
+      bottom += Math.max(8, sendRect.height + 8);
+      btn.style.bottom = `${bottom}px`;
+    }
+  }
+
+  // The composer moves when the panel is maximized, resized or the window
+  // changes: re-park the stop button while the audio is playing.
+  let stopLayoutObserver = null;
+
+  function watchStopButtonLayout() {
+    window.addEventListener('resize', handleStopLayoutChange);
+    if (!stopLayoutObserver && typeof ResizeObserver !== 'undefined') {
+      stopLayoutObserver = new ResizeObserver(() => {
+        positionStopButton(document.getElementById('tts-stop-btn'));
+      });
+      stopLayoutObserver.observe(form);
+    }
+  }
+
+  function unwatchStopButtonLayout() {
+    window.removeEventListener('resize', handleStopLayoutChange);
+    if (stopLayoutObserver) {
+      stopLayoutObserver.disconnect();
+      stopLayoutObserver = null;
+    }
+  }
+
+  function handleStopLayoutChange() {
+    positionStopButton(document.getElementById('tts-stop-btn'));
   }
 
   function speakText(text) {
@@ -2170,14 +2272,7 @@ export function mountChat(container, options = {}) {
     }
     content.append(bubble);
     row.append(botAvatarNode(state.botAvatar, 'sm'), content);
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
     return row;
   }
 
@@ -2270,6 +2365,14 @@ export function mountChat(container, options = {}) {
         const body = {
           question,
           ...(conversationId ? { conversation_id: conversationId } : {}),
+          // A visitor has no thread on the server: the recent turns travel
+          // with the request so the assistant keeps the context (and does
+          // not introduce itself again on every answer). The server caps the
+          // history at 6 turns and 800 chars per turn, and ignores it for a
+          // signed-in caller (that one has the real thread on the server).
+          ...(currentUserId() === '' && state.turnHistory.length > 0
+            ? { history: state.turnHistory.slice(-6) }
+            : {}),
           // Host-injected extra fields (e.g. dev-only per-request heart).
           ...(options.extraBody || {}),
         };
@@ -2320,6 +2423,18 @@ export function mountChat(container, options = {}) {
       storeConversationId(state.conversationId);
       state.authenticated = typeof data.balance === 'number';
       sessionAuthenticated = state.authenticated;
+
+      // Visitor memory: the last turns travel with the next request. A
+      // signed-in caller has the real thread on the server, so its history
+      // is never duplicated here.
+      if (currentUserId() === '' && typeof data.answer === 'string' && data.answer.trim() !== '') {
+        state.turnHistory = [
+          ...state.turnHistory,
+          { role: 'user', content: String(question).slice(0, 800) },
+          { role: 'assistant', content: data.answer.slice(0, 800) },
+        ].slice(-6);
+      }
+
       if (state.authenticated) {
         // Primera respuesta autenticada: recupera el contexto desde la API
         // (por ejemplo, en un dispositivo nuevo) sin pisar el local.
@@ -2433,14 +2548,7 @@ export function mountChat(container, options = {}) {
 
     box.textContent = `📊 Tokens: in=${monitoring.input_tokens ?? 0} out=${monitoring.output_tokens ?? 0} total=${total}` + (cost ? ` · Costo real: ${cost}` : '');
     row.append(box);
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
   }
 
   /**
@@ -2474,14 +2582,7 @@ export function mountChat(container, options = {}) {
 
     details.append(sysLabel, sysPre, userLabel, userPre);
     row.append(details);
-    list.append(row);
-    // Follow the new row only if the user is already near the bottom: if
-    // they scrolled up to re-read, don't yank them down. While typing, the
-    // typewriter re-checks on every tick and resumes following when the
-    // user returns near the bottom.
-    if (nearBottom()) {
-      list.scrollTop = list.scrollHeight;
-    }
+    appendRow(row);
   }
 
   return {
@@ -2538,7 +2639,7 @@ async function saveSessionContextRemote(context) {
 let sessionAuthenticated = false;
 
 let storedSession = { caseId: null, lastUpdate: null };
-const SESSION_API = '/api/session-context';
+const SESSION_API = apiUrl('/session-context');
 
 // Cargar desde localStorage primero (siempre disponible, cero latency)
 function loadSessionContext() {

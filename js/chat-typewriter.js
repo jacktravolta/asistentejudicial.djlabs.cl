@@ -119,8 +119,19 @@ export function typewrite(el, text, opts = {}) {
   function followScroll() {
     if (!scroller) return;
     const fromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-    if (fromBottom <= followThreshold) {
-      scroller.scrollTop = scroller.scrollHeight;
+    if (fromBottom > followThreshold) return;
+    // Land instantly, whatever the container declares: with
+    // `scroll-behavior: smooth` every assignment animates and each tick
+    // restarts that animation, so the view lags behind the reveal and the
+    // last words never show up. Force `auto` inline for this jump only and
+    // restore the previous inline value afterwards.
+    const previousBehavior = scroller.style.getPropertyValue('scroll-behavior');
+    scroller.style.setProperty('scroll-behavior', 'auto');
+    scroller.scrollTop = scroller.scrollHeight;
+    if (previousBehavior) {
+      scroller.style.setProperty('scroll-behavior', previousBehavior);
+    } else {
+      scroller.style.removeProperty('scroll-behavior');
     }
   }
 
