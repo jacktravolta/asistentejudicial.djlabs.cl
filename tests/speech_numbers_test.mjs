@@ -61,6 +61,20 @@ const speakableCases = [
 
   // Extra coverage of the same rules.
   { input: '$1.000 pesos', expected: 'mil pesos' },
+  // The currency code/name that follows the amount is consumed: the voice
+  // says the currency once ("CLP" must not be read letter by letter).
+  { input: '$1.000 CLP', expected: 'mil pesos' },
+  { input: '$1.000 CLP es el monto mínimo', expected: 'mil pesos es el monto mínimo' },
+  { input: '$1.000 USD', expected: 'mil dólares' },
+  { input: '$1.000 dólares', expected: 'mil dólares' },
+  { input: '€ 30 USD', expected: 'treinta dólares' },
+  { input: '€30 EUR', expected: 'treinta euros' },
+  { input: '€30 euros', expected: 'treinta euros' },
+  { input: 'US$ 250 USD', expected: 'doscientos cincuenta dólares' },
+  // A currency word that does not follow an amount stays where it is.
+  { input: 'el precio en pesos es alto', expected: 'el precio en pesos es alto' },
+  { input: '100 pesos', expected: 'cien pesos' },
+  { input: '21 pesos', expected: 'veintiún pesos' },
   { input: 'USD 250', expected: 'doscientos cincuenta dólares' },
   { input: 'CLP 1.000', expected: 'mil pesos' },
   { input: 'EUR 30', expected: 'treinta euros' },

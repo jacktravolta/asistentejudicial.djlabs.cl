@@ -65,13 +65,14 @@ const CURRENCY_NOUNS = {
   'EUR': 'euros',
 };
 
-// Noun forms that may already follow the amount in the source text. They are
-// consumed so the spoken text does not repeat the currency ("$1.000 pesos").
-const NOUN_FORMS = {
-  pesos: 'pesos?',
-  dólares: 'd[oó]lares?',
-  euros: 'euros?',
-};
+// A currency code or name that FOLLOWS an amount in the source text. It is
+// consumed, so the voice says the currency once ("$1.000 CLP" -> "mil pesos")
+// instead of reading the code letter by letter.
+const TRAILING_CURRENCY_RE = /^\s*(?:pesos?|d[oó]lares?|euros?|US\$|CLP|USD|EUR)(?!\w)/i;
+
+// A currency NAME that follows a plain number ("100 pesos"): the number takes
+// the apocope before it ("cien pesos").
+const CURRENCY_NOUN_AFTER_RE = /^\s*(?:pesos?|d[oó]lares?|euros?)(?!\w)/i;
 
 // Amounts: the symbol (or code) is required, the number may be negative.
 const MONEY_RE = /((?:US\$|USD|CLP|€|EUR|\$))\s*(-?\d[\d.,]*)/gi;
@@ -282,14 +283,78 @@ function currencyNoun(symbol) {
   return CURRENCY_NOUNS[symbol.toUpperCase()] || CURRENCY_NOUNS[symbol] || '';
 }
 
-/** Words for a money amount, including the currency noun. */
-function moneyWords(symbol, amount) {
-  const noun = currencyNoun(symbol);
+/**
+ * The spoken noun of a currency code or name ("CLP" -> "pesos", "dólares" ->
+ * "dólares").
+ *
+ * @param {string} token
+ * @returns {string} the noun, or '' when the token is not a currency
+ */
+function trailingCurrencyNoun(token) {
+  const normalized = String(token || '').trim().toLowerCase();
+  if (normalized === 'clp' || normalized === 'peso' || normalized === 'pesos') {
+    return 'pesos';
+  }
+  if (normalized === 'us$' || normalized === 'usd'
+    || normalized === 'dolar' || normalized === 'dolares'
+    || normalized === 'dólar' || normalized === 'dólares') {
+    return 'dólares';
+  }
+  if (normalized === 'eur' || normalized === 'euro' || normalized === 'euros') {
+    return 'euros';
+  }
+  return '';
+}
+
+/**
+ * Finds the currency code or name that follows an amount.
+ *
+ * @param {string} text
+ * @param {number} from  the index right after the amount
+ * @returns {{noun: string, end: number}|null}
+ */
+function matchTrailingCurrency(text, from) {
+  const match = text.slice(from).match(TRAILING_CURRENCY_RE);
+  if (!match) {
+    return null;
+  }
+  const noun = trailingCurrencyNoun(match[0]);
+  if (!noun) {
+    return null;
+  }
+  return { noun, end: from + match[0].length };
+}
+
+/**
+ * Applies the apocope before a noun ("cien pesos", "veintiún pesos").
+ *
+ * @param {string} words
+ * @returns {string}
+ */
+function apocopateBeforeNoun(words) {
+  if (words.endsWith('ciento')) {
+    return words.slice(0, -'ciento'.length) + 'cien';
+  }
+  return apocopate(words);
+}
+
+/**
+ * Words for a money amount, including the currency noun.
+ *
+ * @param {string} symbol
+ * @param {string} amount
+ * @param {string} [nounOverride]  the noun spoken instead of the symbol's one
+ * @returns {string}
+ */
+function moneyWords(symbol, amount, nounOverride) {
+  const noun = nounOverride || currencyNoun(symbol);
   const parsed = parseChileanNumber(amount);
   if (!parsed || !noun) return '';
 
   let integer = integerWords(parsed.integer);
   if (parsed.negative) integer = `menos ${integer}`;
+  // Before the currency noun the number takes the apocope ("cien pesos").
+  integer = apocopateBeforeNoun(integer);
   // "un millón de pesos" / "dos millones de pesos".
   if (/(millón|millones)$/.test(integer)) integer += ' de';
 
@@ -299,7 +364,7 @@ function moneyWords(symbol, amount) {
   return `${integer} ${noun}`;
 }
 
-/** Replaces the money amounts, consuming a currency noun already in the text. */
+/** Replaces the money amounts, consuming the currency that follows them. */
 function replaceMoney(text) {
   let out = '';
   let last = 0;
@@ -308,19 +373,20 @@ function replaceMoney(text) {
   while (match !== null) {
     const [full, symbol, amount] = match;
     out += text.slice(last, match.index);
-    const words = moneyWords(symbol, amount);
-    out += words || full;
     last = match.index + full.length;
 
-    // "$1.000 pesos" must not become "mil pesos pesos".
-    const noun = currencyNoun(symbol);
-    const forms = NOUN_FORMS[noun];
-    if (forms) {
-      const rest = text.slice(last);
-      const nounMatch = rest.match(new RegExp(`^\\s*${forms}\\b`, 'i'));
-      if (nounMatch) {
-        last += nounMatch[0].length;
-      }
+    // The currency can be named again right after the amount ("$1.000 CLP",
+    // "$1.000 pesos", "$1.000 USD"). It is consumed so the voice does not
+    // read it twice; when it CONTRADICTS the symbol, the explicit trailing
+    // currency is the one that is spoken.
+    const trailing = matchTrailingCurrency(text, last);
+    const symbolNoun = currencyNoun(symbol);
+    const noun = trailing && trailing.noun !== symbolNoun ? trailing.noun : symbolNoun;
+
+    const words = moneyWords(symbol, amount, noun);
+    out += words || full;
+    if (trailing) {
+      last = trailing.end;
     }
 
     MONEY_RE.lastIndex = last;
@@ -340,11 +406,16 @@ function replacePercentages(text) {
   });
 }
 
-/** Replaces the plain numbers ("21.719" -> "veintiuno mil setecientos diecinueve"). */
+/** Replaces the plain numbers ("21.719" -> "veintiún mil setecientos diecinueve"). */
 function replacePlainNumbers(text) {
-  return text.replace(PLAIN_RE, (match) => {
+  return text.replace(PLAIN_RE, (match, offset, source) => {
     const words = numberToSpanishWords(match);
-    return words || match;
+    if (!words) {
+      return match;
+    }
+    // Before a currency NAME the number takes the apocope ("cien pesos").
+    const rest = source.slice(offset + match.length);
+    return CURRENCY_NOUN_AFTER_RE.test(rest) ? apocopateBeforeNoun(words) : words;
   });
 }
 
