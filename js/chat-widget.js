@@ -570,9 +570,9 @@ export function mountChat(container, options = {}) {
     'h-full',
     'min-h-0',
     'overflow-hidden',
-    'rounded-3xl',
+    'rounded-2xl',
     'border',
-    'border-slate-200/80',
+    'border-slate-200',
     'bg-white',
     'shadow-sm'
   );
@@ -591,8 +591,11 @@ export function mountChat(container, options = {}) {
   // the person sees what is left without leaving the conversation. It stays
   // hidden while the balance is unknown (an anonymous visitor has no wallet,
   // and a made-up number would be a lie).
+  // The pill wears the SAME tokens as the guest panel's credits badge (the
+  // cream accent wash + its dark gold text), so the signed-in chat and the
+  // guest chat read as one surface. The size matches too: 11px, medium.
   const balanceBadge = el('span', {
-    class: 'hidden shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700',
+    class: 'hidden shrink-0 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-medium text-brand-900',
     title: 'Créditos que te quedan en esta billetera',
   });
 
