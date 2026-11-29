@@ -546,6 +546,10 @@ function mountWidget() {
         title: 'Consultas legales',
         placeholder: 'Escribe tu consulta…',
         welcomeMessage: WELCOME_MESSAGE,
+        // This surface is the VISITOR surface: the turn is sent as an
+        // anonymous guest (courtesy credits, shared RAG, no stored
+        // conversation) even when the browser carries a session cookie.
+        guest: true,
         // The server owns the allowance: the widget reports what is left.
         onBalanceChange: (balance) => setCredits(balance),
         extraBody: { heart },

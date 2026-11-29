@@ -17,6 +17,14 @@
 //     welcomeMessage: 'Hola, ¿en qué puedo ayudarte?',
 //     onBalanceChange: (balance) => { ... },
 //   });
+//
+// The VISITOR surface marks itself with `guest: true`:
+//   mountChat(document.getElementById('chat'), { guest: true, ... });
+// A visitor is anonymous BY CONTRACT, even when the browser happens to carry
+// a session cookie: the turn travels as a guest (courtesy credits, shared
+// RAG, no stored conversation) and the thread lives in this browser, so the
+// recent turns always travel with the request. The logged-in app chat does
+// NOT set the flag: it keeps its own server-side thread and its wallet.
 
 import { apiUrl } from './api-base.js';
 import { avatarNode, botAvatarNode } from './avatar.js';
@@ -379,13 +387,22 @@ function defaultMessageFor(status) {
  * Mount the chat widget inside a container element.
  *
  * @param {HTMLElement} container
- * @param {{ title?: string, placeholder?: string, welcomeMessage?: string, conversationId?: string|null, apiBase?: string, extraBody?: object, balance?: number, onBalanceChange?: (balance: number) => void, getUser?: () => ({ name?: string, id?: string, email?: string, avatar?: string|null }|null) }} options
+ * @param {{ title?: string, placeholder?: string, welcomeMessage?: string, conversationId?: string|null, apiBase?: string, extraBody?: object, balance?: number, onBalanceChange?: (balance: number) => void, getUser?: () => ({ name?: string, id?: string, email?: string, avatar?: string|null }|null), guest?: boolean }} options
+ *   `guest: true` marks the VISITOR surface: the turn is sent as an
+ *   anonymous guest (`guest_mode`), the browser-side thread always travels
+ *   with the request and no server-side conversation id is sent.
  * @returns {{ conversationId: string|null, setConversationId: (id: string|null) => void, addMessage: (role: string, text: string, meta?: { sourceIds?: string[] }, opts?: { instant?: boolean }) => HTMLElement, attachmentHost: HTMLElement, sendQuestion: (question: string) => Promise<void>, clearThread: () => void, destroy: () => void }}
  */
 export function mountChat(container, options = {}) {
   if (!container) {
     throw new Error('mountChat requires a container element');
   }
+
+  // The visitor surface declares itself with `guest: true`. The browser may
+  // carry a session cookie (the person is signed in on another tab, or the
+  // session is still loading), but THIS surface is a guest: its turns must
+  // never be charged to that account's wallet.
+  const guestSurface = options.guest === true;
 
   // Live identity for the sender circle on the visitor's own messages. Hosts
   // that pass no getter (guest pages) render plain rows, as before.
@@ -409,6 +426,20 @@ export function mountChat(container, options = {}) {
     } catch (_) {
       return '';
     }
+  }
+
+  /**
+   * True when this surface answers as a visitor.
+   *
+   * The visitor surface says so (`guest: true`), so it stays a guest even if
+   * the browser carries a session: its thread lives in this browser and its
+   * turns are charged to the courtesy credits, never to an account's wallet.
+   * A surface with no identity at all is a visitor too (the old heuristic).
+   *
+   * @returns {boolean}
+   */
+  function isGuestSurface() {
+    return guestSurface || currentUserId() === '';
   }
 
   function storedConversationId() {
@@ -450,7 +481,7 @@ export function mountChat(container, options = {}) {
    * @param {Array<{role: string, content: string}>} turns
    */
   function saveGuestThread(turns) {
-    if (currentUserId() !== '') {
+    if (!isGuestSurface()) {
       return; // a signed-in caller owns its thread on the server
     }
     try {
@@ -475,7 +506,7 @@ export function mountChat(container, options = {}) {
    * @returns {Array<{role: string, content: string}>|null}
    */
   function loadGuestThread() {
-    if (currentUserId() !== '') {
+    if (!isGuestSurface()) {
       return null; // a signed-in caller never reads a local thread
     }
 
@@ -2383,13 +2414,19 @@ export function mountChat(container, options = {}) {
           // not introduce itself again on every answer). The server caps the
           // history at 6 turns and 800 chars per turn, and ignores it for a
           // signed-in caller (that one has the real thread on the server).
-          ...(currentUserId() === '' && state.turnHistory.length > 0
+          ...(isGuestSurface() && state.turnHistory.length > 0
             ? { history: state.turnHistory.slice(-6) }
             : {}),
+          // The visitor turn is anonymous BY CONTRACT: the server spends the
+          // visitor's courtesy credits and never charges an account, even
+          // when the browser carries that account's session cookie.
+          ...(guestSurface ? { guest_mode: true } : {}),
           // Host-injected extra fields (e.g. dev-only per-request heart).
           ...(options.extraBody || {}),
         };
-        if (omitConversationId) delete body.conversation_id;
+        // The visitor has no server-side thread: the id never travels (the
+        // thread lives in this browser). The signed-in chat keeps its own.
+        if (guestSurface || omitConversationId) delete body.conversation_id;
 
         return fetch(chatBase + '/chat/completions', {
           method: 'POST',
@@ -2434,13 +2471,15 @@ export function mountChat(container, options = {}) {
 
       state.conversationId = data.conversation_id || state.conversationId;
       storeConversationId(state.conversationId);
-      state.authenticated = typeof data.balance === 'number';
+      // The visitor surface is never authenticated: it has no wallet and no
+      // session, even if the server answered with a balance.
+      state.authenticated = !guestSurface && typeof data.balance === 'number';
       sessionAuthenticated = state.authenticated;
 
       // Visitor memory: the last turns travel with the next request. A
       // signed-in caller has the real thread on the server, so its history
       // is never duplicated here.
-      if (currentUserId() === '' && typeof data.answer === 'string' && data.answer.trim() !== '' && threadGeneration === state.threadGeneration) {
+      if (isGuestSurface() && typeof data.answer === 'string' && data.answer.trim() !== '' && threadGeneration === state.threadGeneration) {
         state.turnHistory = [
           ...state.turnHistory,
           { role: 'user', content: String(question).slice(0, 800) },
@@ -2512,8 +2551,9 @@ export function mountChat(container, options = {}) {
       // so the server sends the allowance that is left as `courtesy_credits`.
       // The guard keeps the two numbers apart: the signed-in host paints the
       // WALLET balance on that same callback, and a signed-in chat never gets
-      // `courtesy_credits` from the server.
-      if (typeof data.balance !== 'number' && typeof data.courtesy_credits === 'number') {
+      // `courtesy_credits` from the server. The visitor surface always
+      // speaks in courtesy credits.
+      if (typeof data.courtesy_credits === 'number' && (guestSurface || typeof data.balance !== 'number')) {
         if (typeof options.onBalanceChange === 'function') {
           options.onBalanceChange(data.courtesy_credits);
         }
