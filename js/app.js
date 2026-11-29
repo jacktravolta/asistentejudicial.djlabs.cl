@@ -1099,8 +1099,9 @@ function wireAppMobileNav() {
     setOpen(!nav.classList.contains('app-menu-open'));
   });
 
-  // Choosing a panel closes the menu: the panel is what the person wanted.
-  nav.querySelectorAll('[data-panel]').forEach((button) => {
+  // Choosing a panel (or one of the mobile-only bar actions carried by the
+  // dropdown) closes the menu: that is what the person wanted.
+  nav.querySelectorAll('[data-panel], [data-menu-action]').forEach((button) => {
     button.addEventListener('click', () => setOpen(false));
   });
 
@@ -1139,6 +1140,14 @@ function wireDashboard() {
     if (el) {
       el.addEventListener('click', doLogout);
     }
+  }
+
+  // The logout inside the mobile dropdown has its own hook: the bar's button
+  // keeps its id (it is the desktop control) and both run the same logout.
+  const header = $id('app-header');
+  const logoutMenu = header ? header.querySelector('[data-logout-menu]') : null;
+  if (logoutMenu) {
+    logoutMenu.addEventListener('click', doLogout);
   }
 
   // The mobile menu belongs to the static header: it is wired once at boot()
