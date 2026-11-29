@@ -331,6 +331,11 @@ export function mountChat(container, options = {}) {
   // that pass no getter (guest pages) render plain rows, as before.
   const getUser = typeof options.getUser === 'function' ? options.getUser : null;
 
+  // Optional gate before a message leaves the widget. The guest chat uses it
+  // to hold the FIRST question until the shared site knowledge is in the RAG.
+  // A rejected wait never blocks the visitor: the message goes out anyway.
+  const beforeSend = typeof options.beforeSend === 'function' ? options.beforeSend : null;
+
   // The conversation id lives in sessionStorage (per TAB, not per origin):
   // in memory it was lost with any reload and the next message started a
   // brand new conversation, charging context from zero. It looked like
@@ -1106,7 +1111,9 @@ export function mountChat(container, options = {}) {
       return;
     }
 
-    void sendQuestion(question);
+    const ready = beforeSend ? Promise.resolve(beforeSend()).catch(() => {}) : Promise.resolve();
+
+    void ready.then(() => sendQuestion(question));
   });
 
   // ===== Speech-to-Text (Web Speech API) =====

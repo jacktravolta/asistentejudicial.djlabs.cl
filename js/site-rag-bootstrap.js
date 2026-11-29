@@ -79,9 +79,10 @@ export async function ensureSiteRag(options = {}) {
     const data = payload && payload.data ? payload.data : {};
     const status = typeof data.status === 'string' ? data.status : (response.ok ? 'unknown' : 'error');
 
-    // A busy server is another request already preparing the source: remember
-    // the attempt so this browser does not pile up on it, and let the chat run.
-    if (response.ok) {
+    // A busy server is another request already preparing the source: that
+    // attempt is NOT remembered, so the next open asks again and the visitor
+    // does not wait six hours for a source that may still be missing.
+    if (response.ok && status !== 'busy') {
       rememberCheck(heart);
     }
 

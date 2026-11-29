@@ -38,6 +38,11 @@ const MINIMIZE_ID = 'visitor-chat-minimize';
 const MAXIMIZE_ID = 'visitor-chat-maximize';
 const RESIZE_ID = 'visitor-chat-resize';
 
+// Upper bound for the wait of the first message while the shared site
+// knowledge is prepared. The crawl is bounded on the server; this only
+// protects the visitor from an endless wait.
+const SITE_KNOWLEDGE_TIMEOUT_MS = 20000;
+
 const ICON_MINIMIZE = 'visitor-chat-icon-minimize';
 const ICON_RESTORE = 'visitor-chat-icon-restore';
 const ICON_MAXIMIZE = 'visitor-chat-icon-maximize';
@@ -84,6 +89,7 @@ let lastSize = null;
 let conversationSnapshot = null;
 let welcomeSpoken = false;
 let siteKnowledgeRequested = false;
+let siteKnowledgePromise = null;
 
 /**
  * Reads the conversation pointer the signed-in chat uses.
@@ -307,21 +313,42 @@ function openPanel() {
   hideLauncher();
   updateControlLabels();
 
+  // First open of the guest chat: ask the API to make sure the SHARED site
+  // knowledge exists in the RAG (one global source per heart). It starts
+  // here, before the widget, so the first question can wait for it.
+  if (!siteKnowledgeRequested) {
+    siteKnowledgeRequested = true;
+    siteKnowledgePromise = ensureSiteRag();
+  }
+
   void mountWidget().then(() => {
     focusInput();
   });
   void checkService();
 
-  // First open of the guest chat: ask the API to make sure the SHARED site
-  // knowledge exists in the RAG (one global source per heart). It is not
-  // awaited: the panel opens immediately, the module never throws, and the
-  // server dedupes concurrent visitors with its per-heart lock.
-  if (!siteKnowledgeRequested) {
-    siteKnowledgeRequested = true;
-    void ensureSiteRag();
+  speakWelcome();
+}
+
+/**
+ * Holds the FIRST message until the shared site knowledge is ready.
+ *
+ * The owner asked for the site to be in the RAG before the visitor's first
+ * question. The crawl takes a few seconds, so the message waits for it
+ * instead of answering without the site's own content. A failed wait never
+ * blocks the visitor: the message goes out anyway.
+ *
+ * @returns {Promise<void>}
+ */
+function waitForSiteKnowledge() {
+  if (!siteKnowledgePromise) {
+    return Promise.resolve();
   }
 
-  speakWelcome();
+  const ceiling = new Promise((resolve) => {
+    window.setTimeout(resolve, SITE_KNOWLEDGE_TIMEOUT_MS);
+  });
+
+  return Promise.race([siteKnowledgePromise.catch(() => {}), ceiling]);
 }
 
 /**
@@ -496,6 +523,8 @@ function mountWidget() {
         // The server owns the allowance: the widget reports what is left.
         onBalanceChange: (balance) => setCredits(balance),
         extraBody: { heart },
+        // The first question waits for the shared site knowledge.
+        beforeSend: waitForSiteKnowledge,
       });
 
       prepareGuestWidget(panel);
