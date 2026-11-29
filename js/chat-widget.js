@@ -375,7 +375,7 @@ function defaultMessageFor(status) {
  * Mount the chat widget inside a container element.
  *
  * @param {HTMLElement} container
- * @param {{ title?: string, placeholder?: string, welcomeMessage?: string, conversationId?: string|null, apiBase?: string, extraBody?: object, onBalanceChange?: (balance: number) => void, getUser?: () => ({ name?: string, id?: string, email?: string, avatar?: string|null }|null) }} options
+ * @param {{ title?: string, placeholder?: string, welcomeMessage?: string, conversationId?: string|null, apiBase?: string, extraBody?: object, balance?: number, onBalanceChange?: (balance: number) => void, getUser?: () => ({ name?: string, id?: string, email?: string, avatar?: string|null }|null) }} options
  * @returns {{ conversationId: string|null, setConversationId: (id: string|null) => void, addMessage: (role: string, text: string, meta?: { sourceIds?: string[] }, opts?: { instant?: boolean }) => HTMLElement, attachmentHost: HTMLElement, sendQuestion: (question: string) => Promise<void>, clearThread: () => void, destroy: () => void }}
  */
 export function mountChat(container, options = {}) {
@@ -578,19 +578,45 @@ export function mountChat(container, options = {}) {
     class: 'mx-auto flex w-full max-w-4xl items-center justify-between gap-3 px-4 pb-1 pt-3',
   });
 
-  const titleBox = el('div', { class: 'min-w-0' });
+  const titleBox = el('div', { class: 'min-w-0 flex-1' });
 
   const title = el('p', { class: 'truncate text-sm font-semibold text-slate-800' });
   title.textContent = options.title || 'Asistente legal';
 
+  // The remaining balance sits NEXT TO THE TITLE, in the chat's own header:
+  // the person sees what is left without leaving the conversation. It stays
+  // hidden while the balance is unknown (an anonymous visitor has no wallet,
+  // and a made-up number would be a lie).
+  const balanceBadge = el('span', {
+    class: 'hidden shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700',
+    title: 'Créditos que te quedan en esta billetera',
+  });
+
+  const titleRow = el('div', { class: 'flex min-w-0 items-center gap-2' });
+  titleRow.append(title, balanceBadge);
+
   const subtitle = el('p', { class: 'truncate text-xs text-slate-500' });
   subtitle.textContent = 'Respuestas con asistencia de IA. Revisa siempre con un profesional.';
 
-  titleBox.append(title, subtitle);
+  titleBox.append(titleRow, subtitle);
 
-  const balanceBadge = el('span', {
-    class: 'hidden shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700',
-  });
+  /**
+   * Paints the remaining balance in the chat header.
+   *
+   * @param {unknown} balance
+   */
+  function setBalanceBadge(balance) {
+    if (typeof balance !== 'number' || !isFinite(balance)) {
+      balanceBadge.classList.add('hidden');
+      return;
+    }
+
+    const remaining = Math.max(0, Math.round(balance));
+    balanceBadge.textContent = remaining === 1 ? '1 crédito' : remaining + ' créditos';
+    balanceBadge.classList.remove('hidden');
+  }
+
+  setBalanceBadge(options.balance);
 
   // Voz de lectura: override por usuario (localStorage 'tts_voice', JSON
   // {name, lang}). Control compacto en la cabecera, junto al saldo. Sin Web
@@ -638,7 +664,7 @@ export function mountChat(container, options = {}) {
     role: 'group',
     'aria-label': 'Controles de voz del chat',
   });
-  headerActions.append(voiceToggle, voiceSelect, balanceBadge);
+  headerActions.append(voiceToggle, voiceSelect);
 
   // Repuebla el selector con las voces curadas del navegador. Se llama también
   // desde voiceschanged: en Chrome la lista llega después de la carga.
@@ -1652,8 +1678,7 @@ export function mountChat(container, options = {}) {
           if (chargedDirect && chargedDirect.success) {
             if (typeof chargedDirect.new_balance === 'number') {
               state.balance = chargedDirect.new_balance;
-              // Sin display de saldo restante en chat (ver issue #95791)
-              balanceBadge.classList.add('hidden');
+              setBalanceBadge(chargedDirect.new_balance);
               if (typeof options.onBalanceChange === 'function') options.onBalanceChange(chargedDirect.new_balance);
             }
             ttsCooldownUntil = Date.now() + 10000;
@@ -2206,8 +2231,7 @@ export function mountChat(container, options = {}) {
         if (charged && charged.success) {
           if (typeof charged.new_balance === 'number') {
             state.balance = charged.new_balance;
-            // Sin display de saldo restante en chat (ver issue #95791)
-            balanceBadge.classList.add('hidden');
+            setBalanceBadge(charged.new_balance);
             if (typeof options.onBalanceChange === 'function') options.onBalanceChange(charged.new_balance);
           }
           ttsCooldownUntil = Date.now() + 10000;
@@ -2380,8 +2404,7 @@ export function mountChat(container, options = {}) {
           state.balance = d.new_balance;
           state.authenticated = true;
           sessionAuthenticated = true;
-          // Sin display de saldo restante en chat (ver issue #95791)
-          balanceBadge.classList.add('hidden');
+          setBalanceBadge(d.new_balance);
           if (typeof options.onBalanceChange === 'function') {
             options.onBalanceChange(d.new_balance);
           }
@@ -2675,8 +2698,7 @@ export function mountChat(container, options = {}) {
       }
       if (state.authenticated) {
         state.balance = data.balance;
-        // Sin display de saldo restante en chat (ver issue #95791)
-        balanceBadge.classList.add('hidden');
+        setBalanceBadge(data.balance);
 
         if (typeof options.onBalanceChange === 'function') {
           options.onBalanceChange(data.balance);

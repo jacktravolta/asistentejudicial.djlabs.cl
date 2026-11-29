@@ -75,10 +75,6 @@
       max-width: none;
       max-height: none;
     }
-    /* Collapsed state: the panel is hidden and the round launcher takes
-       over. The `is-minimized` class stays as the state marker (the
-       launcher restores the panel). */
-    .visitor-chat-panel:not(.is-minimized) .visitor-chat-panel-title { display: none; }
     /* Round launcher: the ONLY surface of the chat until the visitor
        clicks it. It sits above the page content (the header is z-40 and
        the panel itself z-45). */
@@ -122,9 +118,22 @@
       border-bottom: 1px solid rgb(var(--c-border));
       background: rgb(var(--c-surface));
     }
-    .visitor-chat-panel-title {
+    /* The title and the credits travel together on the left: the visitor
+       reads what this chat is AND what is left in one glance. The panel
+       controls stay pinned to the right edge. */
+    .visitor-chat-heading {
+      display: flex;
       flex: 1 1 auto;
+      align-items: baseline;
+      gap: 8px;
       min-width: 0;
+    }
+    .visitor-chat-panel-title {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-size: 0.8125rem;
       font-weight: 600;
       color: rgb(var(--c-text));
@@ -143,7 +152,7 @@
       background: rgb(var(--c-warning-soft));
       color: rgb(var(--c-warning-text));
     }
-    .visitor-chat-actions { display: flex; flex: 0 0 auto; gap: 4px; }
+    .visitor-chat-actions { display: flex; flex: 0 0 auto; gap: 4px; margin-left: auto; }
     .visitor-chat-btn {
       display: inline-flex;
       align-items: center;
@@ -3224,8 +3233,10 @@
        so a signed-in person never sees them. -->
   <div id="visitor-chat-panel" class="visitor-chat-panel" role="dialog" aria-label="Chat de consultas legales para visitantes" hidden>
     <div class="visitor-chat-bar">
-      <p class="visitor-chat-panel-title" id="visitor-chat-title">Consultas legales</p>
-      <span class="visitor-chat-credits" id="visitor-chat-credits" title="Créditos de cortesía que te quedan en este chat">Créditos de cortesía</span>
+      <div class="visitor-chat-heading">
+        <p class="visitor-chat-panel-title" id="visitor-chat-title">Consultas legales</p>
+        <span class="visitor-chat-credits" id="visitor-chat-credits" title="Créditos de cortesía que te quedan en este chat">Créditos de cortesía</span>
+      </div>
       <div class="visitor-chat-actions">
         <button type="button" class="visitor-chat-btn" id="visitor-chat-minimize" aria-label="Minimizar el chat de consultas" title="Minimizar">
           <svg class="visitor-chat-icon" id="visitor-chat-icon-minimize" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></svg>

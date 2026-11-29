@@ -17,6 +17,7 @@ import { initTheme } from './theme.js';
 const $id = (id) => document.getElementById(id);
 
 let currentUser = null;
+let currentBalance = null;
 let authMod = null;
 let avatarMod = null;
 let chatMounted = false;
@@ -702,6 +703,7 @@ function populateUserUI(session) {
   }
 
   const balance = session && typeof session.balance === 'number' ? session.balance : null;
+  currentBalance = balance;
   if (balance !== null) {
     updateBalanceDisplays(balance);
   } else {
@@ -909,6 +911,9 @@ function ensureChat() {
         welcomeMessage:
           'Hola, soy tu asistente. Adjunta un documento con el clip o pregúntame lo que necesites sobre tus documentos, los créditos o la privacidad.',
         onBalanceChange: updateBalanceDisplays,
+        // The balance the session already knows: the chat shows it in its
+        // title from the first moment, not only after the first answer.
+        balance: currentBalance,
         // Identity circle for the visitor's own messages (photo or initials).
         getUser: () => currentUser,
         onAttach: () => {
