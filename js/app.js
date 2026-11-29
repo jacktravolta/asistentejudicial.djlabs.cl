@@ -285,6 +285,32 @@ function refreshLandingAuthState() {
   if (loginSection) {
     loginSection.hidden = !!currentUser;
   }
+  updateLandingSessionBanner();
+}
+
+/**
+ * Paints the landing session banner (name + balance).
+ *
+ * The banner belongs to the landing of someone WITH a session: it greets them
+ * and reminds them what they have left. It reads the SAME state as the header
+ * pill (currentUser / currentBalance), so there is no second balance source.
+ * While the balance is still unknown the banner stays hidden: an empty or
+ * invented balance would be a lie.
+ */
+function updateLandingSessionBanner() {
+  const banner = $id('landing-session-banner');
+  if (!banner) {
+    return;
+  }
+  const name = currentUser && (currentUser.name || currentUser.email);
+  const balance = currentBalance;
+  if (!name || typeof balance !== 'number') {
+    banner.classList.add('hidden');
+    return;
+  }
+  setText('landing-session-name', name);
+  setText('landing-session-balance', String(balance));
+  banner.classList.remove('hidden');
 }
 
 /**
@@ -374,7 +400,12 @@ function updateBalanceDisplays(balance) {
   if (typeof balance !== 'number') {
     return;
   }
+  // One balance, one state: the header pill, the chat badge and the landing
+  // banner read THIS value, so a credit spent in the chat is reflected
+  // everywhere without a second request.
+  currentBalance = balance;
   setText('mobile-balance', balance + (balance === 1 ? ' crédito' : ' créditos'));
+  updateLandingSessionBanner();
 }
 
 function populateSettings() {
@@ -1143,6 +1174,7 @@ async function doLogout() {
   } catch (e) { /* clear client state regardless */ }
 
   currentUser = null;
+  currentBalance = null;
   chatMounted = false;
   if (chatWidget && typeof chatWidget.destroy === 'function') {
     chatWidget.destroy();
