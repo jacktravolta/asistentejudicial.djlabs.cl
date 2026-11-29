@@ -90,8 +90,23 @@ la API (`api-independent`), los buscadores/RAG del chat y el menú burger de la 
 
 ## Progreso
 
-- (pendiente)
+- **T1–T4 completados** (`css/landing-animations.css`, `js/landing-animations.js`,
+  marcado `data-animate` en las 11 secciones, CTA del hero, halo del launcher,
+  `openVisitorChatPanel()` exportado).
+- **T5 verificado** en Chrome headless (CDP), 42 checks, 0 fallos:
+  - `reveal-ready` activo, 58 bloques, las 11 secciones animadas.
+  - `#resolvemos` antes del scroll: `opacity 0` y delays escalonados; después del
+    scroll: `opacity 1`, `transform: none`.
+  - CTA → abre el panel (`hidden:false`), halo del launcher activo.
+  - `prefers-reduced-motion: reduce` → sin `.reveal-ready`, 58/58 visibles, sin pulso.
+  - Con sesión → `data-visitor-chat=unavailable`, CTA/launcher/hint ocultos y
+    `openVisitorChatPanel()===false`; de vuelta a visitante → visibles y `true`.
+  - Sin errores de consola nuevos (los de CORS de `127.0.0.1` son del baseline).
+- **Producción** (`https://asisjud.djlabs.cl`, Chrome headless 390x844, sin sesión):
+  58 bloques, 9 visibles con `opacity: 1` tras hacer scroll y el CTA abre el
+  panel del chat (`panelOpen: true`). Sin errores de consola.
+- Commits: `e49964a` (motion + highlight del asistente), publicado en `origin/main`.
 
 ## Próximo paso
 
-T1–T4 en el writer delegado; T5 en el padre.
+Cerrado. Sin pendientes de esta feature.

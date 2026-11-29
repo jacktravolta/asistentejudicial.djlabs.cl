@@ -88,14 +88,21 @@ cambios de esquema, y cualquier cambio en los flujos ley-datos/analyzer.
 ## Progreso
 
 - Diseño verificado contra el código de producción.
-- T4a hecho: `js/site-rag-bootstrap.js` (módulo que dispara
-  `POST /rag/site-source/ensure`, recuerda la última consulta por heart y nunca lanza).
-  `node --check` OK.
-- T1-T3 en curso en el install de producción (writer acotado).
-- T4b pendiente: enganchar `ensureSiteRag()` en el primer open del panel de visitante
-  (archivo ocupado por el worker de animaciones hasta que termine).
+- **T1–T3 hechos y verificados** en el install de producción
+  (`app/Content/SiteContentIngest.php` con modo `global`, `app/Rest/SiteSourceController.php`,
+  ruta `POST /rag/site-source/ensure`, `content.site_by_heart.asisjud` + TTL 6 h).
+- **Corrida real** (`heart=asisjud`): `created` → 3 páginas, 13.716 caracteres,
+  5 chunks, `status=indexed`; segunda llamada → `reused` en 40 ms. La fuente quedó
+  `scope=global`, `user_id=NULL`, `heart_id=asisjud`: **una sola, compartida**.
+- **Recuperación desde el ámbito de invitado** verificada con la misma consulta que
+  usa el chat (`search(..., 'global', null, ...)`): devuelve los chunks del sitio.
+- Endpoint público por el túnel: `POST https://api.djlabs.cl/rag/site-source/ensure` → `reused`.
+- **T4 hecho**: `js/site-rag-bootstrap.js` (disparo con ventana de 6 h por navegador)
+  + enganche en el primer open de `js/visitor-chat-panel.js`.
+- **T5 hecho**: commits `d1dd6a6` (front, publicado en `origin/main`) y `92c13d1`
+  (API, rama de producción). El camino `refreshed` (TTL vencido → re-crawl que
+  reemplaza) está verificado por código, no por una corrida con el TTL expirado.
 
 ## Próximo paso
 
-T1-T3: verificar el endpoint en producción con una sola corrida real (heart `asisjud`),
-comprobar `created` y luego `reused`. Después T4b + T5.
+Cerrado. La fuente compartida se refresca sola cuando vence el TTL de 6 h.
