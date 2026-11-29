@@ -8,9 +8,8 @@
 //
 // Resolution order:
 //   1. localStorage 'heart_id' (an explicit override always wins)
-//   2. window.WALLET_HEART, the heart this front declares (wallet-heart.js)
-//   3. GET /ui/theme, the public endpoint that reports this install's heart
-//   4. the literal 'default'
+//   2. GET /ui/theme, the public endpoint that reports this install's heart
+//   3. the literal 'default'
 //
 // It never throws: a failed lookup falls back to 'default' and the app keeps
 // working.
@@ -55,28 +54,6 @@ async function fetchHeart() {
 }
 
 /**
- * The heart THIS front belongs to, declared once by wallet-heart.js.
- *
- * The API serves several hearts and the heart travels WITH the request
- * (query, body or the X-Heart-Id header). wallet-heart.js already declares
- * this front's heart and injects it in the header of every API call.
- *
- * Why this matters: the theme endpoint reports the INSTALL heart ('default'
- * in a multi-heart API), which is a DIFFERENT application. The request BODY
- * wins over the header, so a body carrying the install heart would make the
- * chat read another heart's RAG and debit another heart's wallet.
- *
- * @returns {string}
- */
-function declaredHeart() {
-  if (typeof window === 'undefined') {
-    return '';
-  }
-  const declared = typeof window.WALLET_HEART === 'string' ? window.WALLET_HEART.trim() : '';
-  return declared;
-}
-
-/**
  * Resolves the heart for this installation. Never throws.
  *
  * @returns {Promise<string>}
@@ -85,11 +62,6 @@ export async function resolveHeart() {
   const stored = storedHeart();
   if (stored) {
     return stored;
-  }
-
-  const declared = declaredHeart();
-  if (declared) {
-    return declared;
   }
 
   if (!heartPromise) {
