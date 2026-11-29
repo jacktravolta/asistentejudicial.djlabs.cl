@@ -505,7 +505,14 @@ function mountWidget() {
     import('./chat-widget.js?v=15'),
     resolveHeart(),
   ])
-    .then(([mod, heart]) => {
+    .then(([mod, resolvedHeart]) => {
+      // The heart THIS front declares ('asisjud' in wallet-heart.js). The
+      // theme endpoint reports the INSTALL heart ('default' in a multi-heart
+      // API), and the request BODY wins over the X-Heart-Id header: sending
+      // the install heart would make the chat read another heart's RAG and
+      // debit another heart's wallet.
+      const heart = window.WALLET_HEART || resolvedHeart;
+
       if (signedIn === true || generation !== mountGeneration) {
         // A session appeared while the module was loading (or the panel was
         // destroyed meanwhile): the guest panel must not be mounted.

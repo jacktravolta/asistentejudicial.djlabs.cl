@@ -894,7 +894,14 @@ function ensureChat() {
   // HEART_REQUIRED. Resolve it here so the widget sends it on the question,
   // the quote/charge and its own attachment ingest.
   Promise.all([import('./chat-widget.js?v=15'), resolveHeart()])
-    .then(([m, heart]) => {
+    .then(([m, resolvedHeart]) => {
+      // The heart THIS front declares ('asisjud' in wallet-heart.js). The
+      // theme endpoint reports the INSTALL heart ('default' in a multi-heart
+      // API), and the request BODY wins over the X-Heart-Id header: sending
+      // the install heart would make the chat read another heart's RAG and
+      // debit another heart's wallet.
+      const heart = window.WALLET_HEART || resolvedHeart;
+
       container.replaceChildren();
       chatWidget = m.mountChat(container, {
         title: 'Asistente legal',
