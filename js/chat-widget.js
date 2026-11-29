@@ -27,6 +27,10 @@ import {
 } from './conversation-session.js';
 import { playChime, soundsEnabled } from './sounds.js?v=2';
 import { typewrite } from './chat-typewriter.js?v=2';
+// The voice needs words, the screen needs digits: the speech engine rewrites
+// ONLY the text handed to the voice (the visible text and the /tts quote stay
+// untouched).
+import { speakableText } from './speech-numbers.js?v=1';
 
 // The conversation id lives in sessionStorage (per TAB, not per origin): in
 // memory it was lost on every reload, so the next message started a brand new
@@ -2114,7 +2118,10 @@ export function mountChat(container, options = {}) {
 
     showStopButton();
     const voice = pickBestVoice();
-    const chunks = splitForSpeech(text, 200);
+    // The voice reads WORDS ("$1.000" -> "mil pesos"): the text shown on screen
+    // and the text charged by /tts keep the original digits.
+    const spoken = speakableText(text);
+    const chunks = splitForSpeech(spoken, 200);
     speechSynthesis.cancel();
     chunks.forEach((chunk, i) => {
       const utter = new SpeechSynthesisUtterance(chunk);
