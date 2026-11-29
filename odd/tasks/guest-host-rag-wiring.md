@@ -121,6 +121,37 @@ Fix acotado al chat (`js/app.js` y `js/visitor-chat-panel.js`): `window.WALLET_H
 contacto seguiría yendo a `default` (su comportamiento actual) y el canal de correo
 de `asisjud` acumula errores de entrega.
 
+### Memoria y buscadores del chat de visitante
+
+- **Buscadores: vivos, y son BCN.** El buscador real de producción es la consulta
+  al **BCN** (texto oficial de las normas), no un motor web: `resolveLawContext()`
+  corre en cada turno y resuelve las referencias legales de la pregunta y del
+  contexto recuperado. Verificado como invitado: *"¿Qué dice la ley 21.719 sobre el
+  tratamiento de datos personales?"* → respuesta con el texto oficial, la vigencia
+  (15 de octubre de 2027) y `Fuente oficial: Ley 21.719 — enlace 1`.
+- El bloque legacy *"BÚSQUEDA AUTOMÁTICA"* (que además usaba Google CSE) quedó
+  **inerte**: solo corría con `$chunks === []` y con el RAG del sitio ya no hay
+  turnos sin chunks. Es redundante (hace lo mismo que `resolveLawContext`) y **no
+  se tocó**: la rama `feat/precedentes-web` ya lo eliminó a favor de
+  `resolveLawContext`. `precedents.google_cse` está configurado pero **no lo usa
+  ningún código de producción**: el buscador web pertenece al trabajo de la rama.
+- **Memoria: implementada.** El hilo del invitado se guarda en **su navegador**
+  (`aj:guest-thread:v1:<heart>`, tope de 6 turnos y 800 caracteres por turno) y se
+  restaura al recargar. Nada del visitante se persiste en el servidor (Ley 21.719,
+  retención mínima): el único copia que viaja es el `history` que la petición ya
+  llevaba. Botón **"Borrar conversación"** (`#visitor-chat-clear`) para que el
+  visitante lo elimine cuando quiera.
+  - Alcance: **solo anónimos** (`currentUserId() === ''`). El chat con sesión no
+    lee ni escribe el hilo local: su hilo vive en el servidor.
+  - Verificado en producción (Chrome headless, 390x844, sin interceptar nada):
+    pregunta → 3 burbujas; **recarga → las mismas 3**; "Borrar" → 1 burbuja (solo
+    el saludo) y la clave fuera de `localStorage`; recarga → 1 burbuja.
+  - Endurecido: entrada malformada se descarta y se borra sola, topes de turnos y
+    caracteres, `try/catch` en cada acceso a `localStorage` (modo privado) y un
+    contador de generación para que una respuesta en vuelo no resucite un hilo
+    recién borrado.
+  - Commit: `d024bbb` (publicado en `origin/main`).
+
 ## Próximo paso
 
 Cerrado. La fuente compartida se refresca sola cuando vence el TTL de 6 h.
@@ -129,3 +160,6 @@ Pendiente de decidir por el owner:
 - Los commits de la API (`92c13d1`, `24e9d21`) son **locales**: la producción corre
   desde este working tree, pero no hay rama remota que los contenga.
 - `rag.top_k` = 5: el nombre del abogado quedó fuera del top-5 en algunas preguntas.
+- Memoria entre dispositivos para el visitante: requeriría persistir el hilo del
+  anónimo en el servidor (atribución a un dueño), lo que contradice la retención
+  mínima de la Ley 21.719. Hoy la memoria es local a propósito.
