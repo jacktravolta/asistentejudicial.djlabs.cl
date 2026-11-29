@@ -70,10 +70,6 @@ const CURRENCY_NOUNS = {
 // instead of reading the code letter by letter.
 const TRAILING_CURRENCY_RE = /^\s*(?:pesos?|d[oó]lares?|euros?|US\$|CLP|USD|EUR)(?!\w)/i;
 
-// A currency NAME that follows a plain number ("100 pesos"): the number takes
-// the apocope before it ("cien pesos").
-const CURRENCY_NOUN_AFTER_RE = /^\s*(?:pesos?|d[oó]lares?|euros?)(?!\w)/i;
-
 // Amounts: the symbol (or code) is required, the number may be negative.
 const MONEY_RE = /((?:US\$|USD|CLP|€|EUR|\$))\s*(-?\d[\d.,]*)/gi;
 const PERCENT_RE = /(\d+(?:[.,]\d+)*)\s?%/g;
@@ -311,18 +307,26 @@ function trailingCurrencyNoun(token) {
  *
  * @param {string} text
  * @param {number} from  the index right after the amount
- * @returns {{noun: string, end: number}|null}
+ * @returns {{noun: string, token: string, isCode: boolean, end: number}|null}
  */
 function matchTrailingCurrency(text, from) {
   const match = text.slice(from).match(TRAILING_CURRENCY_RE);
   if (!match) {
     return null;
   }
-  const noun = trailingCurrencyNoun(match[0]);
+  const token = match[0].trim();
+  const noun = trailingCurrencyNoun(token);
   if (!noun) {
     return null;
   }
-  return { noun, end: from + match[0].length };
+  return {
+    noun,
+    token,
+    // A code has no spoken form of its own: it becomes its noun. A name is
+    // already the noun and stays as it is written.
+    isCode: /^(?:us\$|clp|usd|eur)$/i.test(token),
+    end: from + match[0].length,
+  };
 }
 
 /**
@@ -399,24 +403,71 @@ function replaceMoney(text) {
 
 /** Replaces the percentages ("15%" -> "quince por ciento"). */
 function replacePercentages(text) {
-  return text.replace(PERCENT_RE, (full, amount) => {
+  let out = '';
+  let last = 0;
+  let match = PERCENT_RE.exec(text);
+
+  while (match !== null) {
+    const [full, amount] = match;
+    out += text.slice(last, match.index);
+    last = match.index + full.length;
+
     const words = numberToSpanishWords(amount);
-    if (!words) return full;
-    return `${words} por ciento`;
-  });
+    if (!words) {
+      out += full;
+    } else {
+      // The percentage already names its unit: a trailing currency adds
+      // nothing and is dropped ("20% CLP" -> "veinte por ciento").
+      const trailing = matchTrailingCurrency(text, last);
+      out += `${words} por ciento`;
+      if (trailing) {
+        last = trailing.end;
+      }
+    }
+
+    PERCENT_RE.lastIndex = last;
+    match = PERCENT_RE.exec(text);
+  }
+  PERCENT_RE.lastIndex = 0;
+
+  return out + text.slice(last);
 }
 
 /** Replaces the plain numbers ("21.719" -> "veintiún mil setecientos diecinueve"). */
 function replacePlainNumbers(text) {
-  return text.replace(PLAIN_RE, (match, offset, source) => {
-    const words = numberToSpanishWords(match);
+  let out = '';
+  let last = 0;
+  let match = PLAIN_RE.exec(text);
+
+  while (match !== null) {
+    const [full] = match;
+    out += text.slice(last, match.index);
+    last = match.index + full.length;
+
+    const words = numberToSpanishWords(full);
     if (!words) {
-      return match;
+      out += full;
+    } else {
+      // The currency that follows the number is spoken once: a code becomes
+      // its noun ("100 USD" -> "cien dólares") and a name stays as it is
+      // written ("50 euros" -> "cincuenta euros"). Before it, the number
+      // takes the apocope ("cien", "veintiún").
+      const trailing = matchTrailingCurrency(text, last);
+      if (trailing) {
+        out += apocopateBeforeNoun(words)
+          + (trailing.isCode ? ' ' + trailing.noun : text.slice(last, trailing.end));
+        last = trailing.end;
+      } else {
+        out += words;
+      }
     }
-    // Before a currency NAME the number takes the apocope ("cien pesos").
-    const rest = source.slice(offset + match.length);
-    return CURRENCY_NOUN_AFTER_RE.test(rest) ? apocopateBeforeNoun(words) : words;
-  });
+
+    PLAIN_RE.lastIndex = last;
+    match = PLAIN_RE.exec(text);
+  }
+  PLAIN_RE.lastIndex = 0;
+
+  return out + text.slice(last);
 }
 
 /** Protects the patterns that must survive untouched. */

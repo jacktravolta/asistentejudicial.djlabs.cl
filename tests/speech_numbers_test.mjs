@@ -75,6 +75,14 @@ const speakableCases = [
   { input: 'el precio en pesos es alto', expected: 'el precio en pesos es alto' },
   { input: '100 pesos', expected: 'cien pesos' },
   { input: '21 pesos', expected: 'veintiún pesos' },
+  // The currency that follows a PLAIN number or a percentage is spoken once:
+  // a code becomes its noun, a percentage already names its unit.
+  { input: '100 USD', expected: 'cien dólares' },
+  { input: '21 USD', expected: 'veintiún dólares' },
+  { input: '50 euros', expected: 'cincuenta euros' },
+  { input: '20% CLP', expected: 'veinte por ciento' },
+  { input: '0,5% USD', expected: 'cero coma cinco por ciento' },
+  { input: '15% pesos', expected: 'quince por ciento' },
   { input: 'USD 250', expected: 'doscientos cincuenta dólares' },
   { input: 'CLP 1.000', expected: 'mil pesos' },
   { input: 'EUR 30', expected: 'treinta euros' },
