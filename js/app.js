@@ -1028,7 +1028,65 @@ function wireMobileNav() {
   });
 }
 
+/* Mobile menu of the AUTHENTICATED header (#app-header).
+   The nav is a horizontal row on wide screens; on a phone it would hide its
+   last items, so the same buttons open as a dropdown under the sticky bar.
+   The header is cloned from #tpl-app, so this runs from wireDashboard(). */
+function wireAppMobileNav() {
+  const toggle = $id('app-menu-toggle');
+  const nav = $id('app-menu');
+  if (!toggle || !nav) {
+    return;
+  }
+
+  const setOpen = (open) => {
+    nav.classList.toggle('app-menu-open', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const openIcon = $id('app-icon-open');
+    const closeIcon = $id('app-icon-close');
+    if (openIcon) {
+      openIcon.classList.toggle('hidden', open);
+    }
+    if (closeIcon) {
+      closeIcon.classList.toggle('hidden', !open);
+    }
+  };
+
+  toggle.addEventListener('click', () => {
+    setOpen(!nav.classList.contains('app-menu-open'));
+  });
+
+  // Choosing a panel closes the menu: the panel is what the person wanted.
+  nav.querySelectorAll('[data-panel]').forEach((button) => {
+    button.addEventListener('click', () => setOpen(false));
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!nav.classList.contains('app-menu-open')) {
+      return;
+    }
+    if (nav.contains(event.target) || toggle.contains(event.target)) {
+      return;
+    }
+    setOpen(false);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      setOpen(false);
+    }
+  });
+
+  // The menu only exists below md; growing the window must not leave it open.
+  window.addEventListener('resize', () => {
+    if (window.innerWidth >= 768) {
+      setOpen(false);
+    }
+  });
+}
+
 function wireDashboard() {
+  wireAppMobileNav();
   document.querySelectorAll('.nav-item[data-panel]').forEach((button) => {
     button.addEventListener('click', () => showPanel(button.dataset.panel));
   });
