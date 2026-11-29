@@ -27,6 +27,8 @@ import { resolveHeart } from './heart.js?v=1';
 
 const PANEL_ID = 'visitor-chat-panel';
 const LAUNCHER_ID = 'visitor-chat-launcher';
+const HINT_ID = 'visitor-chat-hint';
+const AVAILABILITY_ATTRIBUTE = 'data-visitor-chat';
 const BODY_ID = 'visitor-chat-body';
 const CREDITS_ID = 'visitor-chat-credits';
 const STATUS_ID = 'visitor-chat-status';
@@ -334,6 +336,34 @@ async function checkService() {
 }
 
 /**
+ * Shows or hides the short hint that sits next to the launcher: the hint
+ * belongs to the launcher, so the two always appear and disappear together.
+ *
+ * @param {boolean} visible
+ */
+function setHintVisible(visible) {
+  const hint = byId(HINT_ID);
+  if (hint) {
+    hint.hidden = !visible;
+  }
+}
+
+/**
+ * Mirrors the availability of the visitor chat on the root element.
+ *
+ * The chat surface only exists for a visitor WITHOUT a session, so the
+ * landing hides its own assistant CTAs in the same situations and both
+ * surfaces always agree.
+ */
+function syncAvailability() {
+  const available = signedIn !== true && !!panelNodes();
+  document.documentElement.setAttribute(
+    AVAILABILITY_ATTRIBUTE,
+    available ? 'available' : 'unavailable'
+  );
+}
+
+/**
  * Hides the whole chat surface (panel AND launcher): the visitor has a
  * session, so the guest chat must not be on screen.
  */
@@ -350,6 +380,7 @@ function hidePanel() {
     panel.launcher.hidden = true;
     panel.launcher.setAttribute('aria-expanded', 'false');
   }
+  setHintVisible(false);
   updateControlLabels();
 }
 
@@ -363,6 +394,7 @@ function showLauncher() {
   }
   panel.launcher.hidden = false;
   panel.launcher.setAttribute('aria-expanded', 'false');
+  setHintVisible(true);
 }
 
 /**
@@ -375,6 +407,7 @@ function hideLauncher() {
   }
   panel.launcher.hidden = true;
   panel.launcher.setAttribute('aria-expanded', 'true');
+  setHintVisible(false);
 }
 
 /**
@@ -916,8 +949,10 @@ function openRegistration() {
 export function initVisitorChatPanel() {
   const panel = panelNodes();
   if (!panel) {
+    document.documentElement.setAttribute(AVAILABILITY_ATTRIBUTE, 'unavailable');
     return;
   }
+  syncAvailability();
   updateControlLabels();
 }
 
@@ -929,9 +964,11 @@ export function initVisitorChatPanel() {
 export function setVisitorChatSession(hasSession) {
   const next = Boolean(hasSession);
   if (signedIn === next) {
+    syncAvailability();
     return;
   }
   signedIn = next;
+  syncAvailability();
 
   if (next) {
     destroyWidget();
@@ -952,6 +989,33 @@ export function setVisitorChatSession(hasSession) {
 export function isVisitorChatPanelVisible() {
   const panel = panelNodes();
   return !!panel && !panel.root.hidden;
+}
+
+/**
+ * True when the visitor chat can be opened for this person (no session).
+ *
+ * @returns {boolean}
+ */
+export function isVisitorChatAvailable() {
+  return signedIn !== true && !!panelNodes();
+}
+
+/**
+ * Opens the visitor chat panel (guest mode) for a landing CTA.
+ *
+ * The panel is already mounted when it was minimized before, so opening it
+ * again never loses the conversation.
+ *
+ * @returns {boolean} true when the panel was opened, false when the visitor
+ *   chat is not available (there is a session, or the page has no panel).
+ */
+export function openVisitorChatPanel() {
+  const panel = panelNodes();
+  if (!panel || signedIn === true) {
+    return false;
+  }
+  openPanel();
+  return true;
 }
 
 if (document.readyState === 'loading') {

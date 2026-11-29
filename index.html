@@ -210,6 +210,10 @@
       }
     }
   </style>
+  <!-- Motion layer of the landing: scroll reveals + the assistant highlight.
+       It is loaded AFTER the panel styles above so its rules on the launcher
+       (the highlight ring) win over them. -->
+  <link rel="stylesheet" href="css/landing-animations.css?v=1">
 </head>
 <body class="min-h-screen bg-slate-50 font-sans text-slate-700 antialiased">
 
@@ -327,21 +331,21 @@
       <div class="mx-auto grid max-w-6xl gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-2 lg:items-center lg:gap-8 lg:pb-24 lg:pt-20">
         <!-- Copy -->
         <div class="flex flex-col items-start">
-          <p class="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
+          <p data-animate class="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
             <span class="h-1.5 w-1.5 rounded-full bg-brand-500" aria-hidden="true"></span>
             Apoyo claro para tus trámites legales
           </p>
-          <h1 class="font-display text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+          <h1 data-animate class="font-display text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
             Entiende tus documentos y prepárate
             <span class="text-brand-700">sin sentirte perdido</span>.
           </h1>
-          <p class="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+          <p data-animate class="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
             Una herramienta que te ayuda a comprender documentos legales y a preparar
             borradores de escritos con lenguaje claro. Tú decides, tú revisas, tú ajustas.
             No estás solo frente al papeleo.
           </p>
 
-          <div class="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <div data-animate class="hero-cta-row mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
             <a href="#login-section" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-brand-700">
               Comenzar gratis
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -351,10 +355,16 @@
             <a href="#como-funciona" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-700 transition hover:border-brand-400 hover:text-brand-700">
               Ver cómo funciona
             </a>
+            <button type="button" data-open-assistant class="assistant-cta">
+              Consultar online a nuestro Asistente
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5M5 4h14a2 2 0 012 2v14l-3-3H5a2 2 0 01-2-2V6a2 2 0 012-2z"/>
+              </svg>
+            </button>
           </div>
 
           <!-- Trust chips -->
-          <ul class="mt-8 flex flex-wrap gap-2.5 text-sm">
+          <ul data-animate class="mt-8 flex flex-wrap gap-2.5 text-sm">
             <li class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-slate-600 shadow-sm">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v8m0 0l-3-3m3 3l3-3M4 6h16M4 6v12a2 2 0 002 2h12a2 2 0 002-2V6"/></svg>
               100 créditos gratis
@@ -371,7 +381,7 @@
         </div>
 
         <!-- Visual: real photo + product mock -->
-        <div class="relative mx-auto w-full max-w-md lg:max-w-none">
+        <div data-animate class="relative mx-auto w-full max-w-md lg:max-w-none">
           <figure class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
             <img src="https://jacktravolta.github.io/asistente-judicial-assets/hero-signing-document.webp"
                  alt="Manos revisando y completando un documento con un lápiz sobre un escritorio"
@@ -438,7 +448,7 @@
     <!-- ============ QUÉ RESOLVEMOS ============ -->
     <section id="resolvemos" class="scroll-mt-20 border-t border-slate-100 bg-white py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Qué resolvemos</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Situaciones reales que muchas personas viven frente a un trámite legal. Aquí te contamos,
@@ -448,7 +458,7 @@
 
         <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <!-- Card 1 -->
-          <article class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
+          <article data-animate class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.247m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.247"/></svg>
             </span>
@@ -461,7 +471,7 @@
           </article>
 
           <!-- Card 2 -->
-          <article class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
+          <article data-animate class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
             </span>
@@ -474,7 +484,7 @@
           </article>
 
           <!-- Card 3 -->
-          <article class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
+          <article data-animate class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
             </span>
@@ -487,7 +497,7 @@
           </article>
 
           <!-- Card 4 -->
-          <article class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
+          <article data-animate class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 9v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </span>
@@ -500,7 +510,7 @@
           </article>
 
           <!-- Card 5 -->
-          <article class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
+          <article data-animate class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
             </span>
@@ -513,7 +523,7 @@
           </article>
 
           <!-- Card 6 -->
-          <article class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
+          <article data-animate class="flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-6 transition hover:border-brand-300 hover:shadow-md">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </span>
@@ -531,7 +541,7 @@
     <!-- ============ CÓMO FUNCIONA ============ -->
     <section id="como-funciona" class="scroll-mt-20 border-t border-slate-100 bg-slate-50 py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Cómo funciona</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Cuatro pasos simples. En todos, la persona que decide eres tú.
@@ -540,7 +550,7 @@
 
         <ol class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <!-- Step 1 -->
-          <li class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <li data-animate class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex items-center gap-3">
               <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white" aria-hidden="true">1</span>
               <span class="text-brand-600" aria-hidden="true">
@@ -554,7 +564,7 @@
           </li>
 
           <!-- Step 2 -->
-          <li class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <li data-animate class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex items-center gap-3">
               <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white" aria-hidden="true">2</span>
               <span class="text-brand-600" aria-hidden="true">
@@ -568,7 +578,7 @@
           </li>
 
           <!-- Step 3 -->
-          <li class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <li data-animate class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex items-center gap-3">
               <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white" aria-hidden="true">3</span>
               <span class="text-brand-600" aria-hidden="true">
@@ -582,7 +592,7 @@
           </li>
 
           <!-- Step 4 -->
-          <li class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <li data-animate class="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="flex items-center gap-3">
               <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white" aria-hidden="true">4</span>
               <span class="text-brand-600" aria-hidden="true">
@@ -596,7 +606,7 @@
           </li>
         </ol>
 
-        <p class="mx-auto mt-8 max-w-2xl rounded-2xl border border-brand-100 bg-brand-50 px-5 py-4 text-center text-sm leading-relaxed text-brand-800">
+        <p data-animate class="mx-auto mt-8 max-w-2xl rounded-2xl border border-brand-100 bg-brand-50 px-5 py-4 text-center text-sm leading-relaxed text-brand-800">
           En cada paso tú tienes el control. La herramienta acompaña y ordena; no reemplaza tu criterio.
         </p>
       </div>
@@ -605,7 +615,7 @@
     <!-- ============ EN IMÁGENES ============ -->
     <section id="en-imagenes" class="scroll-mt-20 border-t border-slate-100 bg-white py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Acompañamiento, paso a paso</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Momentos cotidianos de ordenar, entender y avanzar. Así se siente tener a alguien
@@ -614,7 +624,7 @@
         </div>
 
         <div class="mt-12 grid gap-6 sm:grid-cols-3">
-          <figure class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
+          <figure data-animate class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
             <img src="https://jacktravolta.github.io/asistente-judicial-assets/documents-organized.webp"
                  alt="Documentos y formularios ordenados sobre una mesa, junto a un lápiz y una calculadora"
                  class="h-44 w-full object-cover" width="1200" height="689" loading="lazy" decoding="async">
@@ -624,7 +634,7 @@
             </figcaption>
           </figure>
 
-          <figure class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
+          <figure data-animate class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
             <img src="https://jacktravolta.github.io/asistente-judicial-assets/desk-workspace.webp"
                  alt="Escritorio con un computador portátil y apuntes durante una jornada de trabajo"
                  class="h-44 w-full object-cover" width="1200" height="801" loading="lazy" decoding="async">
@@ -634,7 +644,7 @@
             </figcaption>
           </figure>
 
-          <figure class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
+          <figure data-animate class="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
             <img src="https://jacktravolta.github.io/asistente-judicial-assets/calm-planning.webp"
                  alt="Agenda abierta y una taza de café sobre un escritorio, en un ambiente tranquilo"
                  class="h-44 w-full object-cover" width="1200" height="802" loading="lazy" decoding="async">
@@ -650,7 +660,7 @@
     <!-- ============ QUÉ PUEDES HACER ============ -->
     <section id="funciones" class="scroll-mt-20 border-t border-slate-100 bg-white py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Qué puedes hacer</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Funciones pensadas para acompañarte, con límites que preferimos decirte de frente.
@@ -659,7 +669,7 @@
 
         <div class="mt-12 grid gap-5 md:grid-cols-2">
           <!-- Feature 1 -->
-          <article class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
+          <article data-animate class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.86 9.86 0 01-4-.8L3 20l1.2-3.6A7.9 7.9 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
             </span>
@@ -673,7 +683,7 @@
           </article>
 
           <!-- Feature 2 -->
-          <article class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
+          <article data-animate class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
             </span>
@@ -687,7 +697,7 @@
           </article>
 
           <!-- Feature 3 -->
-          <article class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
+          <article data-animate class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
             </span>
@@ -701,7 +711,7 @@
           </article>
 
           <!-- Feature 4 -->
-          <article class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
+          <article data-animate class="flex gap-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand-600 shadow-sm" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M5 20h14a1 1 0 001-1V8l-5-5H5a1 1 0 00-1 1v15a1 1 0 001 1z"/></svg>
             </span>
@@ -715,7 +725,7 @@
           </article>
         </div>
 
-        <p class="mx-auto mt-8 flex max-w-2xl items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-relaxed text-amber-900">
+        <p data-animate class="mx-auto mt-8 flex max-w-2xl items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-relaxed text-amber-900">
           <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           <span>La inteligencia artificial puede equivocarse. Todo lo que generamos es un borrador: revísalo siempre y, si tu caso lo requiere, consulta a un profesional.</span>
         </p>
@@ -725,7 +735,7 @@
     <!-- ============ CRÉDITOS ============ -->
     <section id="precios" class="scroll-mt-20 border-t border-slate-100 bg-slate-50 py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Cómo funcionan los créditos</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Un crédito es una unidad interna de uso. No tiene valor monetario por sí mismo; te
@@ -734,7 +744,7 @@
         </div>
 
         <div class="mt-12 grid gap-5 lg:grid-cols-3">
-          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div data-animate class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a4 4 0 10-4 4h9a3 3 0 110 6h-1M12 8H7"/></svg>
             </span>
@@ -745,7 +755,7 @@
             </p>
           </div>
 
-          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div data-animate class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
             </span>
@@ -756,7 +766,7 @@
             </p>
           </div>
 
-          <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div data-animate class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
             </span>
@@ -768,7 +778,7 @@
           </div>
         </div>
 
-        <div class="mt-10 flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center">
+        <div data-animate class="mt-10 flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center">
           <p class="max-w-xl text-sm leading-relaxed text-slate-600">
             Sin letra chica: el uso es pagado después de tus créditos de bienvenida, y siempre
             te avisamos el costo antes de avanzar.
@@ -791,7 +801,7 @@
          sesión de todos modos. -->
     <section id="recargas" class="scroll-mt-20 border-t border-slate-100 bg-white py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Elige tu pack y recarga</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Puedes ver los packs y elegir el tuyo sin cuenta. Para pagar te pedimos que crees
@@ -799,7 +809,7 @@
           </p>
         </div>
 
-        <div class="mx-auto mt-10 max-w-3xl"
+        <div data-animate class="mx-auto mt-10 max-w-3xl"
              data-checkout
              data-checkout-register-form="register-form"
              data-checkout-register-title="Crea tu cuenta para pagar"
@@ -924,7 +934,7 @@
     <!-- ============ TESTIMONIOS ============ -->
     <section id="testimonios" class="scroll-mt-20 border-t border-slate-100 bg-white py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Lo que cuentan algunas personas</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Experiencias ilustrativas sobre cómo se siente tener más claridad frente a un trámite.
@@ -933,7 +943,7 @@
 
         <div class="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
           <!-- Bubble 1 -->
-          <figure class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+          <figure data-animate class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
             <blockquote class="text-sm leading-relaxed text-slate-700">
               "Me ayudó a entender qué decía el documento que me llegó. Por primera vez sentí que
               no estaba adivinando."
@@ -944,7 +954,7 @@
           </figure>
 
           <!-- Bubble 2 -->
-          <figure class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+          <figure data-animate class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
             <blockquote class="text-sm leading-relaxed text-slate-700">
               "Tenía miedo de equivocarme. Poder ver un borrador y editarlo con calma me dio
               tranquilidad."
@@ -955,7 +965,7 @@
           </figure>
 
           <!-- Bubble 3 -->
-          <figure class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+          <figure data-animate class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
             <blockquote class="text-sm leading-relaxed text-slate-700">
               "Me gustó que me mostrara el costo antes de cada paso. No sentí presión en ningún
               momento."
@@ -966,7 +976,7 @@
           </figure>
 
           <!-- Bubble 4 -->
-          <figure class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+          <figure data-animate class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
             <blockquote class="text-sm leading-relaxed text-slate-700">
               "Los papeles estaban desordenados. Ponerlos en un solo lugar y ver qué me faltaba
               me ordenó la cabeza."
@@ -977,7 +987,7 @@
           </figure>
 
           <!-- Bubble 5 -->
-          <figure class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+          <figure data-animate class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
             <blockquote class="text-sm leading-relaxed text-slate-700">
               "El lenguaje es simple, sin palabras raras. Pude explicarle a mi familia de qué se
               trataba."
@@ -988,7 +998,7 @@
           </figure>
 
           <!-- Bubble 6 -->
-          <figure class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
+          <figure data-animate class="relative rounded-2xl border border-slate-200 bg-slate-50 p-5 shadow-sm">
             <blockquote class="text-sm leading-relaxed text-slate-700">
               "Me dejó claro que era un borrador y que yo debía revisarlo. Eso me pareció honesto
               y me ayudó a decidir."
@@ -999,7 +1009,7 @@
           </figure>
         </div>
 
-        <p class="mt-8 text-center text-xs text-slate-400">
+        <p data-animate class="mt-8 text-center text-xs text-slate-400">
           Testimonios ilustrativos. No representan resultados ni garantizan un desenlace judicial.
         </p>
       </div>
@@ -1008,7 +1018,7 @@
     <!-- ============ CONFIANZA Y PRIVACIDAD ============ -->
     <section id="privacidad" class="scroll-mt-20 border-t border-slate-100 bg-slate-50 py-16 sm:py-20">
       <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-2xl text-center">
+        <div data-animate class="mx-auto max-w-2xl text-center">
           <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Confianza y privacidad</h2>
           <p class="mt-3 text-base leading-relaxed text-slate-600">
             Tus documentos son tuyos. Así lo cuidamos y así te lo explicamos, sin rodeos.
@@ -1016,7 +1026,7 @@
         </div>
 
         <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <div data-animate class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
             <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </span>
@@ -1024,7 +1034,7 @@
             <p class="mt-2 text-sm leading-relaxed text-slate-600">Cifrado y buenas prácticas para resguardar tu información.</p>
           </div>
 
-          <div class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <div data-animate class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
             <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
             </span>
@@ -1032,7 +1042,7 @@
             <p class="mt-2 text-sm leading-relaxed text-slate-600">Cada persona accede solo a lo suyo. Validamos que seas el dueño de tus archivos.</p>
           </div>
 
-          <div class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <div data-animate class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
             <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
             </span>
@@ -1040,7 +1050,7 @@
             <p class="mt-2 text-sm leading-relaxed text-slate-600">Puedes eliminar tus datos de trabajo en cualquier momento, de forma simple y clara.</p>
           </div>
 
-          <div class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <div data-animate class="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
             <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6M9 8h6M6 4h12a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V5a1 1 0 011-1z"/></svg>
             </span>
@@ -1052,20 +1062,20 @@
     </section>
 
     <!-- ============ CTA FINAL ============ -->
-    <section class="border-t border-slate-100 bg-slate-50 py-16 sm:py-20">
+    <section id="cta-final" class="border-t border-slate-100 bg-slate-50 py-16 sm:py-20">
       <div class="mx-auto max-w-3xl px-4 text-center sm:px-6">
-        <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Da el primer paso, sin presión</h2>
-        <p class="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-600">
+        <h2 data-animate class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Da el primer paso, sin presión</h2>
+        <p data-animate class="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-600">
           Crea tu cuenta, recibe 100 créditos de bienvenida y explora con calma. Tú marcas el
           ritmo; puedes detenerte cuando quieras.
         </p>
-        <div class="mt-8 flex justify-center">
+        <div data-animate class="mt-8 flex justify-center">
           <a href="#login-section" class="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-7 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-brand-700">
             Comenzar gratis
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6"/></svg>
           </a>
         </div>
-        <p class="mt-4 text-xs text-slate-500">Sin tarjeta para empezar. Sin cobros automáticos.</p>
+        <p data-animate class="mt-4 text-xs text-slate-500">Sin tarjeta para empezar. Sin cobros automáticos.</p>
       </div>
     </section>
 
@@ -1075,13 +1085,13 @@
         <div class="grid gap-10 lg:grid-cols-2 lg:items-start lg:gap-12">
           <!-- Copy -->
           <div>
-            <h2 class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Contáctanos</h2>
-            <p class="mt-3 text-base leading-relaxed text-slate-600">
+            <h2 data-animate class="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Contáctanos</h2>
+            <p data-animate class="mt-3 text-base leading-relaxed text-slate-600">
               ¿Tienes una duda, una sugerencia o algo que no te quedó claro? Escríbenos con confianza.
               Leemos cada mensaje y te respondemos con calma, sin apuro.
             </p>
 
-            <ul class="mt-6 space-y-3 text-sm text-slate-600">
+            <ul data-animate class="mt-6 space-y-3 text-sm text-slate-600">
               <li class="flex items-start gap-3">
                 <span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600" aria-hidden="true">
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
@@ -1102,14 +1112,14 @@
               </li>
             </ul>
 
-            <p class="mt-6 rounded-2xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm leading-relaxed text-brand-800">
+            <p data-animate class="mt-6 rounded-2xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm leading-relaxed text-brand-800">
               Este formulario es para dudas sobre el servicio. No reemplaza la asesoría de un
               profesional y no genera por sí solo ninguna acción judicial.
             </p>
           </div>
 
           <!-- Form -->
-          <div class="rounded-3xl border border-slate-200 bg-slate-50/60 p-6 shadow-sm sm:p-8">
+          <div data-animate class="rounded-3xl border border-slate-200 bg-slate-50/60 p-6 shadow-sm sm:p-8">
             <form id="contact-form" class="flex flex-col gap-4" novalidate>
               <!-- Honeypot: hidden from people, tempting for bots. Must stay empty. -->
               <div class="hidden" aria-hidden="true">
@@ -3199,12 +3209,18 @@
 
   <!-- Round launcher of the floating visitor chat (guest mode). It is the
        collapsed state of the panel: the visitor clicks it and the panel
-       opens (the welcome is spoken inside that same gesture). -->
-  <button type="button" class="visitor-chat-launcher" id="visitor-chat-launcher" aria-label="Abrir el chat de consultas legales" title="Abrir el chat de consultas legales" aria-expanded="false" aria-controls="visitor-chat-panel" hidden>
+       opens (the welcome is spoken inside that same gesture). The short
+       hint beside it says that the Asistente can be consulted right now:
+       it never captures clicks and it travels with the launcher. -->
+  <span class="visitor-chat-hint" id="visitor-chat-hint" hidden>¿Necesitas ayuda? Escribe a nuestro Asistente</span>
+  <button type="button" class="visitor-chat-launcher" id="visitor-chat-launcher" aria-label="Consultar online a nuestro Asistente" title="¿Necesitas ayuda? Escribe a nuestro Asistente" aria-expanded="false" aria-controls="visitor-chat-panel" hidden>
     <img src="img/ai-abogada.svg" alt="" width="60" height="60">
   </button>
 
   <script type="module" src="./js/visitor-chat-panel.js?v=1"></script>
+  <!-- Landing motion controller: reveals the sections on scroll and wires
+       the assistant CTAs to the visitor chat panel. -->
+  <script type="module" src="./js/landing-animations.js?v=1"></script>
 
 </body>
 </html>

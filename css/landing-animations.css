@@ -1,0 +1,149 @@
+/* Landing motion layer: scroll reveals + the assistant highlight.
+ *
+ * The landing is static HTML: every animated block carries [data-animate]
+ * and js/landing-animations.js adds .is-visible when the block enters the
+ * viewport. The hidden state only exists while the controller is in charge
+ * (.reveal-ready on <html>): if the script never runs, the landing stays
+ * fully visible.
+ *
+ * The stagger travels in --reveal-delay, so an explicit inline value always
+ * wins over the automatic one.
+ */
+
+/* ---------- Reveal primitives ---------- */
+
+.reveal-ready [data-animate] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+/* A small vocabulary of directions: enough to guide the eye, not a theme park. */
+.reveal-ready [data-animate='left'] { transform: translateX(-18px); }
+.reveal-ready [data-animate='right'] { transform: translateX(18px); }
+.reveal-ready [data-animate='scale'] { transform: scale(0.96); }
+
+/* Visible state last: it wins over the direction variants on equal weight. */
+.reveal-ready [data-animate].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* The hero row keeps its buttons together when the assistant CTA joins them. */
+@media (min-width: 640px) {
+  .hero-cta-row { flex-wrap: wrap; }
+}
+
+/* ---------- Assistant highlight ---------- */
+
+/* Hero CTA: the colours come from the site's own tokens, so the highlight
+   follows the active theme and skin. */
+.assistant-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid rgb(var(--c-accent));
+  border-radius: 0.75rem;
+  background: rgb(var(--c-accent-soft));
+  color: rgb(var(--c-accent-strong));
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease, transform 200ms ease;
+  animation: assistant-cta-glow 3s ease-in-out infinite;
+}
+
+.assistant-cta:hover {
+  background: rgb(var(--c-accent));
+  color: rgb(var(--c-accent-contrast));
+}
+
+@keyframes assistant-cta-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--c-accent) / 0.35); }
+  50% { box-shadow: 0 0 0 7px rgb(var(--c-accent) / 0); }
+}
+
+/* The round launcher: a soft ring pulses around it. The ring lives in a
+   pseudo-element, so it never covers the button nor eats its click. */
+.visitor-chat-launcher {
+  overflow: visible;
+}
+
+.visitor-chat-launcher::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 2px solid rgb(var(--c-accent));
+  border-radius: 9999px;
+  opacity: 0;
+  pointer-events: none;
+  animation: assistant-ring 2.8s ease-out infinite;
+}
+
+@keyframes assistant-ring {
+  0% { opacity: 0.6; transform: scale(0.9); }
+  70% { opacity: 0; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+
+/* Short hint next to the launcher: it says the Asistente can be consulted
+   right now. It never captures clicks and it travels with the launcher. */
+.visitor-chat-hint {
+  position: fixed;
+  right: 88px;
+  bottom: 26px;
+  z-index: 46;
+  max-width: 15rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(var(--c-border));
+  border-radius: var(--radius-lg);
+  background: rgb(var(--c-surface));
+  color: rgb(var(--c-text));
+  font-size: 0.75rem;
+  line-height: 1.35;
+  box-shadow: 0 12px 28px -16px rgb(var(--c-scrim) / 0.6);
+  pointer-events: none;
+}
+
+.visitor-chat-hint[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .visitor-chat-hint {
+    right: 12px;
+    bottom: 80px;
+    max-width: 14rem;
+  }
+}
+
+/* The visitor chat only exists for a visitor without a session: the landing
+   hides its own assistant CTA in the same situations. */
+html[data-visitor-chat='unavailable'] [data-open-assistant] {
+  display: none;
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-ready [data-animate],
+  .reveal-ready [data-animate].is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .assistant-cta,
+  .visitor-chat-launcher::after {
+    animation: none;
+  }
+
+  /* The highlight stays, but it does not move. */
+  .assistant-cta { box-shadow: 0 0 0 3px rgb(var(--c-accent) / 0.25); }
+  .visitor-chat-launcher::after { opacity: 0.45; transform: none; }
+}
