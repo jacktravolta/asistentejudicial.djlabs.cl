@@ -24,6 +24,7 @@
 
 import { apiUrl } from './api-base.js';
 import { resolveHeart } from './heart.js?v=1';
+import { ensureSiteRag } from './site-rag-bootstrap.js?v=1';
 
 const PANEL_ID = 'visitor-chat-panel';
 const LAUNCHER_ID = 'visitor-chat-launcher';
@@ -82,6 +83,7 @@ let previousFocus = null;
 let lastSize = null;
 let conversationSnapshot = null;
 let welcomeSpoken = false;
+let siteKnowledgeRequested = false;
 
 /**
  * Reads the conversation pointer the signed-in chat uses.
@@ -309,6 +311,15 @@ function openPanel() {
     focusInput();
   });
   void checkService();
+
+  // First open of the guest chat: ask the API to make sure the SHARED site
+  // knowledge exists in the RAG (one global source per heart). It is not
+  // awaited: the panel opens immediately, the module never throws, and the
+  // server dedupes concurrent visitors with its per-heart lock.
+  if (!siteKnowledgeRequested) {
+    siteKnowledgeRequested = true;
+    void ensureSiteRag();
+  }
 
   speakWelcome();
 }

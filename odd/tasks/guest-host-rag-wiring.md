@@ -1,0 +1,101 @@
+# Front: RAG compartido del propio sitio para el chat de visitante
+
+## Objetivo
+
+Que el chat de visitante tenga, desde la primera consulta, el conocimiento del **propio
+sitio** (asisjud.djlabs.cl) disponible en su RAG, y que ese conocimiento sea **uno solo
+compartido**: no se crea ni se duplica por usuario ni por sesión.
+
+## Problema
+
+1. El chat de visitante no tiene memoria ni usa buscadores: el contexto del sitio no
+   está disponible para el visitante.
+2. Lo que el owner pide: al abrir el chat por primera vez, el sistema debe tomar la data
+   del propio host y dejarla en un RAG accesible a esa sesión.
+
+## Decisiones del owner (2026-11-28)
+
+| Decisión | Regla |
+|---|---|
+| Scope | **Un RAG compartido** con la data del sitio para todos los usuarios y sesiones. |
+| Creación | **Solo si no existe.** Si ya está, todas las sesiones lo reutilizan tal cual. |
+| Frescura | **Si la página cambia, el RAG se actualiza.** El conocimiento no puede quedar viejo en silencio. |
+| Cableado | Las funcionalidades ya existen: **solo hay que cablearlas**, no reescribir el scrape. |
+
+## Diseño verificado (evidencia en el install de producción)
+
+| Pieza existente | Evidencia | Qué aporta |
+|---|---|---|
+| `App\Content\SiteContentIngest::ingestDeep()` | `app/Content/SiteContentIngest.php:134` | Crawl del mismo dominio (máx. 10 páginas, 60 s), extracción en 10 capas y `purgeSource()` + re-ingest = **reemplazo al re-ingerir** (la actualización). |
+| Scope `global` | `app/Rag/KnowledgeBase.php:153-193` (global exige `userId = null`) | Una fuente global no pertenece a ningún usuario. |
+| Lectura del chat | `app/Chat/ChatService.php:830-845` (`retrieveChunks`) | **El scope global se busca SIEMPRE**; un invitado (`$userId === null`) recibe exactamente los chunks globales del heart activo. |
+| Aislamiento por heart | `app/Chat/ChatService.php:847-850` + `knowledge_chunks.heart_id` | La fuente global del sitio queda acotada al heart `asisjud`: no se filtra a otros corazones. |
+| Resolución del heart | `app/Rest/HeartResolver.php:48-91` | body `heart` > query > header `X-Heart-Id` > heart de la instalación. |
+| Rate limit | `app/Core/RateLimits.php` | Base para limitar el disparo anónimo. |
+| `/rag/sources` (panel) | `public/index.php:6030` + `RagController::listSources` | Lista fuentes **user-scope** del dueño autenticado; no sirve para la fuente global. |
+
+### Hueco real (mínimo, no es reescribir el scrape)
+
+1. `SiteContentIngest` escribe **solo** scope `user` (hardcodea `'user'` y exige `userId`).
+   Hay que agregarle un modo **global** (param opcional, retrocompatible) con un
+   `source_id` determinístico por heart.
+2. No existe un endpoint "asegura la fuente del sitio". Hay que agregar uno **anónimo y
+   rate-limited** que use el pipeline existente:
+   - si la fuente no existe → crawl + ingest global → `created`;
+   - si existe y está fresca → `reused` (sin crawl);
+   - si existe y venció el TTL → re-crawl + re-ingest (reemplaza) → `refreshed`.
+3. El front debe dispararlo en el **primer open del chat de visitante**.
+
+### Decisiones de implementación
+
+| Tema | Decisión |
+|---|---|
+| URL a scrapear | **Nunca** la manda el cliente (SSRF). Mapa server-side `content.site_by_heart` (config, gitignored) con `asisjud => https://asisjud.djlabs.cl/`. Sin entrada → 400. |
+| Source id | Determinístico por heart: `site_` + 31 hex de `md5('site|'.$heart)` (36 chars, `CHAR(36)`). |
+| Existencia | `SELECT id, updated_at FROM knowledge_sources WHERE id = :id` (scope global, heart). |
+| Frescura | TTL configurable `content.site_source_ttl_hours` (default 6 h) + `force` solo para admin autenticado. Sin cambios de esquema. |
+| Concurrencia | Lock MySQL `GET_LOCK('site_rag_<heart>', 0)`; si está ocupado → `busy` y el front continúa sin bloquear. |
+| Abuso | Rate limit por IP en el endpoint anónimo; el crawl es compartido, no por visitante. |
+| UI | Al primer open: estado "Preparando el asistente con la información del sitio…" con timeout; si falla, el chat sigue funcionando (best-effort). |
+
+## Alcance
+
+- `app/Content/SiteContentIngest.php`: modo global retrocompatible.
+- Endpoint nuevo `POST /rag/site-source/ensure` (anónimo, rate-limited, lock).
+- `config/config.php`: `content.site_by_heart` + TTL (gitignored, con backup).
+- Front: disparo en el primer open del chat de visitante (`js/visitor-chat-panel.js`).
+
+Fuera de alcance: `/session-context` (memoria server-side del chat), buscadores del RAG,
+cambios de esquema, y cualquier cambio en los flujos ley-datos/analyzer.
+
+## Checklist
+
+- [ ] T1 `SiteContentIngest`: modo global retrocompatible (scope + source id por heart).
+- [ ] T2 Endpoint `POST /rag/site-source/ensure` (created/reused/refreshed/busy) con lock y rate limit.
+- [ ] T3 Config `content.site_by_heart` + TTL (backup del config).
+- [ ] T4 Front: disparo en el primer open + estado de preparación + guard local.
+- [ ] T5 Checks (creado una vez, segundo visitante reutiliza, cambio → refresh) + commits + publicación.
+
+## Criterios de aceptación
+
+- El primer clic de un invitado deja el sitio en el RAG **global** del heart `asisjud` y el
+  chat ya responde con ese contexto.
+- Un segundo visitante NO crea una segunda fuente: `reused`.
+- Pasado el TTL (o con `force` de admin), la fuente se reemplaza (no se duplica) y el chat
+  ve el contenido nuevo.
+- Ningún visitante puede hacer que la API scrapee una URL arbitraria.
+
+## Progreso
+
+- Diseño verificado contra el código de producción.
+- T4a hecho: `js/site-rag-bootstrap.js` (módulo que dispara
+  `POST /rag/site-source/ensure`, recuerda la última consulta por heart y nunca lanza).
+  `node --check` OK.
+- T1-T3 en curso en el install de producción (writer acotado).
+- T4b pendiente: enganchar `ensureSiteRag()` en el primer open del panel de visitante
+  (archivo ocupado por el worker de animaciones hasta que termine).
+
+## Próximo paso
+
+T1-T3: verificar el endpoint en producción con una sola corrida real (heart `asisjud`),
+comprobar `created` y luego `reused`. Después T4b + T5.
