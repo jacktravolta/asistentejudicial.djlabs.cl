@@ -2712,6 +2712,17 @@ export function mountChat(container, options = {}) {
         }
       }
 
+      // Visitor courtesy credits: an anonymous caller has no wallet balance,
+      // so the server sends the allowance that is left as `courtesy_credits`.
+      // The guard keeps the two numbers apart: the signed-in host paints the
+      // WALLET balance on that same callback, and a signed-in chat never gets
+      // `courtesy_credits` from the server.
+      if (typeof data.balance !== 'number' && typeof data.courtesy_credits === 'number') {
+        if (typeof options.onBalanceChange === 'function') {
+          options.onBalanceChange(data.courtesy_credits);
+        }
+      }
+
       const answerText = String(data.answer ?? '');
       addMessage('assistant', answerText, {
         sourceIds: ragSourceIds,

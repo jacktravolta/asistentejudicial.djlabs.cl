@@ -337,6 +337,10 @@ function openPanel() {
 
   void mountWidget().then(() => {
     focusInput();
+    // The visitor allowance is read with the heart the chat declares (the one
+    // that goes into the request body), so the counter and the chat always
+    // talk to the same installation.
+    void loadCourtesyCredits();
   });
   void checkService();
 
@@ -637,9 +641,53 @@ function setCredits(balance) {
     return;
   }
   const remaining = Math.max(0, Math.round(balance));
-  panel.credits.textContent = remaining === 1 ? 'Queda 1 crédito' : 'Quedan ' + remaining + ' créditos';
+  panel.credits.textContent = remaining === 0
+    ? 'Sin créditos de cortesía hoy'
+    : remaining === 1 ? 'Queda 1 crédito' : 'Quedan ' + remaining + ' créditos';
   panel.credits.title = 'Créditos de cortesía que te quedan en este chat';
   panel.credits.classList.toggle('is-empty', remaining <= 0);
+}
+
+/**
+ * Reads the visitor's courtesy allowance from the API.
+ *
+ * The server owns the number: the badge is painted only with what the server
+ * reports, and only for the heart THIS panel declares (the same one the chat
+ * sends in its body). A failed request, an allowance that is not enabled, a
+ * missing heart or a missing number leave the badge exactly as it is: no
+ * made-up number, no broken panel, nothing logged.
+ *
+ * @returns {Promise<void>}
+ */
+async function loadCourtesyCredits() {
+  const heart = guestHeart;
+  if (!heart) {
+    return; // no declared heart: the request must not guess one
+  }
+
+  try {
+    const response = await fetch(apiUrl('/chat/courtesy-credits?heart=' + encodeURIComponent(heart)), {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      return;
+    }
+    const payload = await response.json().catch(() => null);
+    const data = payload && payload.success && payload.data ? payload.data : null;
+    if (!data || data.enabled !== true) {
+      return; // no allowance today: the badge keeps its neutral copy
+    }
+    if (typeof data.remaining !== 'number' || !isFinite(data.remaining)) {
+      return;
+    }
+    if (signedIn === true) {
+      return; // the visitor became a signed-in user meanwhile
+    }
+    setCredits(data.remaining);
+  } catch (_) {
+    // The panel keeps working without the counter.
+  }
 }
 
 /**
