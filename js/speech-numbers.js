@@ -70,6 +70,10 @@ const CURRENCY_NOUNS = {
 // instead of reading the code letter by letter.
 const TRAILING_CURRENCY_RE = /^\s*(?:pesos?|d[oó]lares?|euros?|US\$|CLP|USD|EUR)(?!\w)/i;
 
+// A spoken number that ends with a scale noun needs the connector "de"
+// before the currency ("un millón de pesos", "dos millones de euros").
+const SCALE_NOUN_RE = /(millón|millones|billón|billones)$/;
+
 // Amounts: the symbol (or code) is required, the number may be negative.
 const MONEY_RE = /((?:US\$|USD|CLP|€|EUR|\$))\s*(-?\d[\d.,]*)/gi;
 const PERCENT_RE = /(\d+(?:[.,]\d+)*)\s?%/g;
@@ -360,7 +364,7 @@ function moneyWords(symbol, amount, nounOverride) {
   // Before the currency noun the number takes the apocope ("cien pesos").
   integer = apocopateBeforeNoun(integer);
   // "un millón de pesos" / "dos millones de pesos".
-  if (/(millón|millones)$/.test(integer)) integer += ' de';
+  if (SCALE_NOUN_RE.test(integer)) integer += ' de';
 
   if (parsed.decimals) {
     return `${integer} ${noun} con ${decimalWords(parsed.decimals)} centavos`;
@@ -454,8 +458,14 @@ function replacePlainNumbers(text) {
       // takes the apocope ("cien", "veintiún").
       const trailing = matchTrailingCurrency(text, last);
       if (trailing) {
-        out += apocopateBeforeNoun(words)
-          + (trailing.isCode ? ' ' + trailing.noun : text.slice(last, trailing.end));
+        const spoken = apocopateBeforeNoun(words);
+        // "un millón de pesos" / "dos millones de euros": a scale noun needs
+        // the connector before the currency. "mil pesos" does not ("mil" is
+        // not a noun on its own).
+        const connector = SCALE_NOUN_RE.test(spoken) ? ' de' : '';
+        out += trailing.isCode
+          ? spoken + connector + ' ' + trailing.noun
+          : spoken + connector + text.slice(last, trailing.end);
         last = trailing.end;
       } else {
         out += words;
