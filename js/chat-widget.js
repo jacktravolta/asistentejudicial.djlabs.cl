@@ -121,6 +121,62 @@ export function setVoiceEnabled(enabled) {
   }
 }
 
+// ---- Guest thread persistence (visitor only) --------------------------------
+//
+// An anonymous visitor has no thread on the server: the recent turns travel
+// with every request so the assistant keeps the context DURING the visit.
+// A reload used to throw that context away, so the very same turns are ALSO
+// kept in the visitor's own browser (localStorage) and restored on the next
+// mount.
+//
+// Privacy (Ley 21.719, minimal retention): nothing about an anonymous
+// visitor is written to the server. The stored payload never leaves the
+// browser: it is never uploaded, and the only copy that travels is the same
+// "history" the request already carried.
+const GUEST_THREAD_STORAGE_PREFIX = 'aj:guest-thread:v1:';
+const GUEST_THREAD_MAX_TURNS = 6;   // 3 exchanges
+const GUEST_THREAD_MAX_CHARS = 800;  // per turn
+
+/**
+ * The heart this front talks to, as stored by the host page.
+ *
+ * @returns {string}
+ */
+function storedHeartId() {
+  try {
+    return (localStorage.getItem('heart_id') || '').trim();
+  } catch (_) {
+    return ''; // storage blocked
+  }
+}
+
+/**
+ * Storage key of the guest thread for a heart.
+ *
+ * @param {string} [heart]
+ * @returns {string}
+ */
+function guestThreadStorageKey(heart) {
+  const name = String(heart || '').trim() || storedHeartId() || 'default';
+  return GUEST_THREAD_STORAGE_PREFIX + name;
+}
+
+/**
+ * Removes the guest thread stored in this browser.
+ *
+ * It works with or without a mounted widget: the panel needs it even when
+ * the widget is not ready yet.
+ *
+ * @param {string} [heart]
+ */
+export function clearGuestThread(heart) {
+  try {
+    localStorage.removeItem(guestThreadStorageKey(heart));
+  } catch (_) {
+    // Storage blocked: there is nothing to remove.
+  }
+}
+
 /**
  * @param {string} tag
  * @param {Record<string, string>} attrs
@@ -320,7 +376,7 @@ function defaultMessageFor(status) {
  *
  * @param {HTMLElement} container
  * @param {{ title?: string, placeholder?: string, welcomeMessage?: string, conversationId?: string|null, apiBase?: string, extraBody?: object, onBalanceChange?: (balance: number) => void, getUser?: () => ({ name?: string, id?: string, email?: string, avatar?: string|null }|null) }} options
- * @returns {{ conversationId: string|null, setConversationId: (id: string|null) => void, addMessage: (role: string, text: string, meta?: { sourceIds?: string[] }, opts?: { instant?: boolean }) => HTMLElement, attachmentHost: HTMLElement, sendQuestion: (question: string) => Promise<void>, destroy: () => void }}
+ * @returns {{ conversationId: string|null, setConversationId: (id: string|null) => void, addMessage: (role: string, text: string, meta?: { sourceIds?: string[] }, opts?: { instant?: boolean }) => HTMLElement, attachmentHost: HTMLElement, sendQuestion: (question: string) => Promise<void>, clearThread: () => void, destroy: () => void }}
  */
 export function mountChat(container, options = {}) {
   if (!container) {
@@ -367,6 +423,118 @@ export function mountChat(container, options = {}) {
     } catch (_) { /* not critical */ }
   }
 
+  // ---- Guest thread (visitor only) ------------------------------------------
+  //
+  // A signed-in caller owns its thread on the server: it never reads nor
+  // writes a local thread. Only an anonymous visitor (no user id) keeps the
+  // last turns in this browser, so a reload does not lose the conversation.
+
+  /**
+   * The heart this widget sends with every request. The guest thread key
+   * follows it, so two hearts never share a thread.
+   *
+   * @returns {string}
+   */
+  function guestHeart() {
+    const declared = options.extraBody && options.extraBody.heart;
+    return String(declared || '').trim();
+  }
+
+  /**
+   * Saves the guest thread in this browser (visitor only).
+   *
+   * @param {Array<{role: string, content: string}>} turns
+   */
+  function saveGuestThread(turns) {
+    if (currentUserId() !== '') {
+      return; // a signed-in caller owns its thread on the server
+    }
+    try {
+      const payload = {
+        turns: turns.slice(-GUEST_THREAD_MAX_TURNS).map((turn) => ({
+          role: turn.role,
+          content: String(turn.content || '').slice(0, GUEST_THREAD_MAX_CHARS),
+        })),
+      };
+      localStorage.setItem(guestThreadStorageKey(guestHeart()), JSON.stringify(payload));
+    } catch (_) {
+      // Storage blocked (private mode): the chat keeps working in memory.
+    }
+  }
+
+  /**
+   * Reads the guest thread from this browser (visitor only).
+   *
+   * A malformed payload is ignored AND removed: a broken entry must never
+   * break the mount.
+   *
+   * @returns {Array<{role: string, content: string}>|null}
+   */
+  function loadGuestThread() {
+    if (currentUserId() !== '') {
+      return null; // a signed-in caller never reads a local thread
+    }
+
+    let raw = null;
+    try {
+      raw = localStorage.getItem(guestThreadStorageKey(guestHeart()));
+    } catch (_) {
+      return null; // storage blocked
+    }
+    if (!raw) {
+      return null;
+    }
+
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (_) {
+      parsed = null;
+    }
+
+    const turns = parsed && typeof parsed === 'object' && Array.isArray(parsed.turns)
+      ? parsed.turns
+      : null;
+    if (!turns) {
+      clearGuestThread(guestHeart()); // malformed: drop it
+      return null;
+    }
+
+    const clean = [];
+    for (const turn of turns) {
+      const role = turn && typeof turn === 'object' ? turn.role : null;
+      const content = turn && typeof turn === 'object' ? turn.content : null;
+      if ((role !== 'user' && role !== 'assistant') || typeof content !== 'string') {
+        clearGuestThread(guestHeart()); // malformed: drop it
+        return null;
+      }
+      clean.push({ role, content: content.slice(0, GUEST_THREAD_MAX_CHARS) });
+    }
+
+    if (clean.length === 0) {
+      clearGuestThread(guestHeart()); // nothing to restore: drop it
+      return null;
+    }
+
+    return clean.slice(-GUEST_THREAD_MAX_TURNS);
+  }
+
+  /**
+   * Restores the guest thread right after the welcome message: the welcome
+   * always stays first and the restored turns are rendered at once (the
+   * typewriter never replays a thread the visitor already read).
+   */
+  function restoreGuestThread() {
+    const turns = loadGuestThread();
+    if (!turns || turns.length === 0) {
+      return;
+    }
+    state.turnHistory = turns;
+    for (const turn of turns) {
+      addMessage(turn.role, turn.content, undefined, { instant: true });
+    }
+  }
+
   const state = {
     conversationId: options.conversationId || storedConversationId(),
     busy: false,
@@ -381,6 +549,9 @@ export function mountChat(container, options = {}) {
     // they travel with the next request so the assistant keeps the context
     // and does not introduce itself again on every answer.
     turnHistory: [],
+    // Bumped every time the guest thread is erased: an answer that arrives
+    // AFTER an erase must not bring the erased thread back.
+    threadGeneration: 0,
   };
 
   // Rebind a legacy or externally selected id to the current user as soon as
@@ -1082,11 +1253,15 @@ export function mountChat(container, options = {}) {
     if (status) status.classList.add('text-red-500');
   }
 
-  addMessage(
+  const welcomeRow = addMessage(
     'assistant',
     options.welcomeMessage
       || 'Hola, soy tu asistente. Pregúntame lo que necesites: respondo con base en la información disponible y te aviso cuando algo falte.'
   );
+
+  // Visitor memory: the thread kept in this browser comes back right after
+  // the welcome (the welcome always stays first).
+  restoreGuestThread();
 
   // Auto-grow the textarea up to its max height.
   input.addEventListener('input', () => {
@@ -2352,6 +2527,11 @@ export function mountChat(container, options = {}) {
   }
 
   async function sendQuestion(question) {
+    // The generation of the thread this question belongs to: if the visitor
+    // erases the conversation while the answer is still on its way, that
+    // answer must not restore the erased thread.
+    const threadGeneration = state.threadGeneration;
+
     state.busy = true;
     sendButton.disabled = true;
     sendIcon.classList.add('hidden');
@@ -2434,12 +2614,16 @@ export function mountChat(container, options = {}) {
       // Visitor memory: the last turns travel with the next request. A
       // signed-in caller has the real thread on the server, so its history
       // is never duplicated here.
-      if (currentUserId() === '' && typeof data.answer === 'string' && data.answer.trim() !== '') {
+      if (currentUserId() === '' && typeof data.answer === 'string' && data.answer.trim() !== '' && threadGeneration === state.threadGeneration) {
         state.turnHistory = [
           ...state.turnHistory,
           { role: 'user', content: String(question).slice(0, 800) },
           { role: 'assistant', content: data.answer.slice(0, 800) },
         ].slice(-6);
+        // The very same turns are kept in this browser, so a reload does not
+        // lose the thread. The stored copy and the in-memory history never
+        // diverge: they are written together, right here.
+        saveGuestThread(state.turnHistory);
       }
 
       if (state.authenticated) {
@@ -2605,6 +2789,24 @@ export function mountChat(container, options = {}) {
     addMessage: (role, text, meta, opts) => addMessage(role, text, meta, opts),
     attachmentHost,
     sendQuestion,
+    /**
+     * Erases the guest thread: the copy stored in this browser, the
+     * in-memory history and the rendered messages. The welcome message stays
+     * on screen and the visitor can keep chatting normally.
+     */
+    clearThread() {
+      clearGuestThread(guestHeart());
+      state.turnHistory = [];
+      // An answer that is still on its way belongs to the erased thread: it
+      // must not write the thread back.
+      state.threadGeneration += 1;
+      for (const child of Array.from(list.children)) {
+        if (child === welcomeRow) {
+          continue; // the welcome is not part of the conversation
+        }
+        child.remove();
+      }
+    },
     destroy() {
       container.replaceChildren();
     },

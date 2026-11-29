@@ -3235,6 +3235,12 @@
           <svg class="visitor-chat-icon" id="visitor-chat-icon-maximize" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
           <svg class="visitor-chat-icon is-off" id="visitor-chat-icon-unmaximize" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
         </button>
+        <!-- Erase the conversation. The visitor's thread lives only in this
+             browser, so this button removes it from here (and from the
+             screen) without touching anything on the server. -->
+        <button type="button" class="visitor-chat-btn" id="visitor-chat-clear" aria-label="Borrar la conversación" title="Borrar conversación">
+          <svg class="visitor-chat-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 12a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1l1-12"/></svg>
+        </button>
       </div>
     </div>
     <div class="visitor-chat-body" id="visitor-chat-body"></div>

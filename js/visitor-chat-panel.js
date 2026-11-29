@@ -36,6 +36,7 @@ const STATUS_ID = 'visitor-chat-status';
 const LIVE_ID = 'visitor-chat-live';
 const MINIMIZE_ID = 'visitor-chat-minimize';
 const MAXIMIZE_ID = 'visitor-chat-maximize';
+const CLEAR_THREAD_ID = 'visitor-chat-clear';
 const RESIZE_ID = 'visitor-chat-resize';
 
 // Upper bound for the wait of the first message while the shared site
@@ -90,6 +91,10 @@ let conversationSnapshot = null;
 let welcomeSpoken = false;
 let siteKnowledgeRequested = false;
 let siteKnowledgePromise = null;
+// The heart this panel talks to. It names the guest thread stored in this
+// browser, so the erase button removes exactly the thread that was written.
+let guestHeart = '';
+let statusTimer = null;
 
 /**
  * Reads the conversation pointer the signed-in chat uses.
@@ -165,6 +170,7 @@ function panelNodes() {
     live: byId(LIVE_ID),
     minimize: byId(MINIMIZE_ID),
     maximize: byId(MAXIMIZE_ID),
+    clear: byId(CLEAR_THREAD_ID),
     resize: byId(RESIZE_ID),
   };
 
@@ -199,6 +205,14 @@ function wireControls() {
 
   if (panel.maximize) {
     panel.maximize.addEventListener('click', toggleMaximize);
+  }
+
+  if (panel.clear) {
+    // Erase the conversation: the thread stored in this browser, the
+    // widget's history and the rendered bubbles. The welcome stays.
+    panel.clear.addEventListener('click', () => {
+      void clearGuestConversation();
+    });
   }
 
   if (panel.resize) {
@@ -512,6 +526,7 @@ function mountWidget() {
       // the install heart would make the chat read another heart's RAG and
       // debit another heart's wallet.
       const heart = window.WALLET_HEART || resolvedHeart;
+      guestHeart = heart;
 
       if (signedIn === true || generation !== mountGeneration) {
         // A session appeared while the module was loading (or the panel was
@@ -638,6 +653,59 @@ function showStatus(message) {
     return;
   }
   panel.status.textContent = message || '';
+}
+
+/**
+ * Shows a short confirmation and clears it afterwards, so the line goes
+ * back to its quiet state.
+ *
+ * @param {string} message
+ */
+function flashStatus(message) {
+  showStatus(message);
+  if (statusTimer) {
+    window.clearTimeout(statusTimer);
+  }
+  statusTimer = window.setTimeout(() => {
+    statusTimer = null;
+    showStatus('');
+  }, 4000);
+}
+
+/**
+ * Erases the visitor's conversation.
+ *
+ * Three things go away: the thread stored in this browser, the widget's
+ * in-memory history and the rendered bubbles (the welcome stays). The
+ * visitor can keep chatting normally right after: no stale history travels
+ * with the next question.
+ *
+ * Safe before the widget is mounted: the stored thread is removed through
+ * the widget module's helper in any case.
+ */
+async function clearGuestConversation() {
+  const heart = guestHeart || window.WALLET_HEART || await resolveHeart();
+  guestHeart = heart;
+
+  // The widget clears its own history and its bubbles.
+  if (widget && typeof widget.clearThread === 'function') {
+    try {
+      widget.clearThread();
+    } catch (error) {
+      console.error('[visitor-chat] Failed to clear the conversation:', error);
+    }
+  }
+
+  // The stored copy is removed even when there is no widget (or when the
+  // widget is not the one that wrote it).
+  try {
+    const mod = await import('./chat-widget.js?v=15');
+    mod.clearGuestThread(heart);
+  } catch (error) {
+    console.error('[visitor-chat] Failed to remove the stored conversation:', error);
+  }
+
+  flashStatus('Conversación borrada.');
 }
 
 function focusInput() {
