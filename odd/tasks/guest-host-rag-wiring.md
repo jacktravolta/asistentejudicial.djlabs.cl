@@ -99,10 +99,33 @@ cambios de esquema, y cualquier cambio en los flujos ley-datos/analyzer.
 - Endpoint público por el túnel: `POST https://api.djlabs.cl/rag/site-source/ensure` → `reused`.
 - **T4 hecho**: `js/site-rag-bootstrap.js` (disparo con ventana de 6 h por navegador)
   + enganche en el primer open de `js/visitor-chat-panel.js`.
-- **T5 hecho**: commits `d1dd6a6` (front, publicado en `origin/main`) y `92c13d1`
-  (API, rama de producción). El camino `refreshed` (TTL vencido → re-crawl que
-  reemplaza) está verificado por código, no por una corrida con el TTL expirado.
+- **El primer mensaje espera la fuente** (`beforeSend` en `chat-widget.js`): el
+  mensaje se retiene hasta que el RAG está listo, con techo de 20 s. Un `busy`
+  del servidor no se memoriza, así el siguiente open reintenta.
+- **T5 hecho**: commits `d1dd6a6`, `f522075` (front, publicados en `origin/main`) y
+  `92c13d1`, `24e9d21` (API, rama de producción, **solo local**).
+
+### Bug encontrado por la verificación end-to-end: el heart equivocado
+
+`resolveHeart()` devuelve el heart de la **instalación** de la API (`/ui/theme` →
+`default`), no el heart que declara este front (`wallet-heart.js` → `asisjud`).
+Como en el body el heart gana sobre el header `X-Heart-Id`, el chat pedía el RAG
+del heart `default` (vacío) y debitaba el heart equivocado.
+
+Evidencia: la primera pregunta del invitado respondía "no tengo esa información en
+el contexto" con 469 tokens de entrada (sin contexto) y **7 fuentes / 3.625 tokens**
+después del fix.
+
+Fix acotado al chat (`js/app.js` y `js/visitor-chat-panel.js`): `window.WALLET_HEART
+|| resolveHeart()`. **No** se tocó `js/heart.js` a propósito: el formulario de
+contacto seguiría yendo a `default` (su comportamiento actual) y el canal de correo
+de `asisjud` acumula errores de entrega.
 
 ## Próximo paso
 
 Cerrado. La fuente compartida se refresca sola cuando vence el TTL de 6 h.
+
+Pendiente de decidir por el owner:
+- Los commits de la API (`92c13d1`, `24e9d21`) son **locales**: la producción corre
+  desde este working tree, pero no hay rama remota que los contenga.
+- `rag.top_k` = 5: el nombre del abogado quedó fuera del top-5 en algunas preguntas.
