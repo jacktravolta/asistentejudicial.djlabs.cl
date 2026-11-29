@@ -12,6 +12,9 @@
 // thousands separator ("21.719" is 21719); any other dot is read as a decimal
 // separator ("3.14" is 3.14).
 //
+// The standard apocopes are applied before "mil" and "millones": 100.000 is
+// "cien mil" and 21.000 is "veintiún mil".
+//
 // Plain decimals are spoken as words ("3.14" -> "tres coma catorce"); when the
 // decimal part starts with a zero the leading zero is preserved and every
 // digit is spoken separately ("0.05" -> "cero coma cero cinco").
@@ -101,6 +104,29 @@ function wordsUnder1000(value) {
 }
 
 /**
+ * Applies the standard apocope before "mil" and "millones".
+ *
+ * A group that IS 100 becomes "cien" ("cien mil", "cien millones"), and a
+ * trailing "uno" becomes "un" ("veintiún mil", "ciento un millones"). Inside a
+ * group ("ciento uno") only the last word is affected.
+ *
+ * @param {string} words
+ * @returns {string}
+ */
+function apocopate(words) {
+  if (words === 'ciento') {
+    return 'cien';
+  }
+  if (words.endsWith('veintiuno')) {
+    return words.slice(0, -'veintiuno'.length) + 'veintiún';
+  }
+  if (words.endsWith('uno')) {
+    return words.slice(0, -'uno'.length) + 'un';
+  }
+  return words;
+}
+
+/**
  * Words for a whole amount of millions.
  *
  * 1 -> "un millón"; 2 -> "dos millones"; 1000 -> "mil millones";
@@ -112,9 +138,9 @@ function millionsWords(totalMillions) {
   const rest = totalMillions % 1000;
   const parts = [];
   if (thousands > 0) {
-    parts.push(thousands === 1 ? 'mil' : `${wordsUnder1000(thousands)} mil`);
+    parts.push(thousands === 1 ? 'mil' : `${apocopate(wordsUnder1000(thousands))} mil`);
   }
-  if (rest > 0) parts.push(wordsUnder1000(rest));
+  if (rest > 0) parts.push(apocopate(wordsUnder1000(rest)));
   return `${parts.join(' ')} millones`;
 }
 
@@ -129,7 +155,7 @@ function integerWords(value) {
   if (rest >= 1e12) {
     const trillions = Math.floor(rest / 1e12);
     rest %= 1e12;
-    parts.push(trillions === 1 ? 'un billón' : `${wordsUnder1000(trillions)} billones`);
+    parts.push(trillions === 1 ? 'un billón' : `${apocopate(wordsUnder1000(trillions))} billones`);
   }
   if (rest >= 1e6) {
     const millions = Math.floor(rest / 1e6);
@@ -139,7 +165,7 @@ function integerWords(value) {
   if (rest >= 1000) {
     const thousands = Math.floor(rest / 1000);
     rest %= 1000;
-    parts.push(thousands === 1 ? 'mil' : `${wordsUnder1000(thousands)} mil`);
+    parts.push(thousands === 1 ? 'mil' : `${apocopate(wordsUnder1000(thousands))} mil`);
   }
   if (rest > 0) parts.push(wordsUnder1000(rest));
 
