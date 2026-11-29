@@ -17,13 +17,7 @@
   <link rel="stylesheet" href="./css/tokens.css?v=16">
   <script src="js/inline/index-1.js"></script>
   <script src="./api-config.js"></script>
-  <script>
-    // This front is a single-heart surface: the wallet it shows and the
-    // wallet the top-up credits must be the SAME one. The API never guesses
-    // which wallet an order credits, so the panel names its heart here (the
-    // same override the single-heart panels already use).
-    window.WALLET_HEART = 'asisjud';
-  </script>
+  <script src="./js/wallet-heart.js"></script>
   <script type="module" src="./js/theme.js"></script>
   <!-- Front público de pagos (los packs son visibles para cualquiera; el pago
        pide cuenta en un modal). Vive en su propio módulo para que la landing
