@@ -1,4 +1,5 @@
 import { apiGet } from './http.js';
+import { resolveHeart } from './heart.js?v=1';
 import {
   TOPUP_AMOUNTS,
   TOPUP_DEFAULT_AMOUNT,
@@ -247,7 +248,9 @@ function initCheckout(root) {
       const order = await createTopupOrder({
         amount,
         document: documentBody,
-        heart: options.heart || null,
+        // The API refuses to guess the wallet an order credits, so the
+        // order names the heart this installation resolved.
+        heart: options.heart || (await resolveHeart()),
       });
 
       const redirectUrl = typeof order.redirect_url === 'string' ? order.redirect_url : '';

@@ -816,7 +816,7 @@ function showPanel(name) {
     });
   }
   if (name === 'wallet') {
-    import('./wallet.js?v=4').then((m) => {
+    import('./wallet.js?v=5').then((m) => {
       // init() wires the panel buttons; it only works once the template
       // is mounted, so it runs here (on first show), not at startup.
       if (m.initWallet) {

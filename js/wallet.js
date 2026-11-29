@@ -1,4 +1,5 @@
 import { apiGet as httpGet } from './http.js';
+import { resolveHeart } from './heart.js?v=1';
 import {
   TOPUP_AMOUNTS,
   TOPUP_DEFAULT_AMOUNT,
@@ -534,7 +535,12 @@ async function submitTopup() {
     const order = await createTopupOrder({
       amount,
       document: documentBody,
-      heart: walletHeart(),
+      // The API never guesses which wallet an order credits: the order must
+      // NAME the heart. A single-heart surface (this SPA) has no override,
+      // so it sends the heart this installation resolved (localStorage ->
+      // the install's own /ui/theme). Without it the API answers
+      // HEART_REQUIRED and the top-up never starts.
+      heart: walletHeart() || (await resolveHeart()),
     });
 
     rememberLastOrder(order.order_id);
