@@ -2363,7 +2363,8 @@ export function mountChat(container, options = {}) {
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.className = 'underline decoration-dotted';
-        link.textContent = label + resumen;
+        // Mostrar solo "Enlace" — la URL se abre al hacer click.
+        link.textContent = 'Enlace' + (resumen ? ` (${resumen})` : '');
         line.append(link);
       } else {
         line.textContent = label + resumen;
