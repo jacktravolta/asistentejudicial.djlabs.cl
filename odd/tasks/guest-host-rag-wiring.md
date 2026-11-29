@@ -152,6 +152,30 @@ de `asisjud` acumula errores de entrega.
     recién borrado.
   - Commit: `d024bbb` (publicado en `origin/main`).
 
+### Cabecera del chat: saldo y controles (petición del owner)
+
+- **El saldo no se mostraba nunca.** El badge de saldo del widget existía pero
+  solo recibía `classList.add('hidden')` (4 veces, con el comentario *"Sin display
+  de saldo restante en chat (ver issue #95791)"*): nunca se escribía texto ni se
+  lo mostraba. El saldo sí llegaba por `onBalanceChange`, pero el chat no lo
+  pintaba. El owner pidió el saldo de vuelta en el chat (2026-11-29), así que se
+  revierte esa decisión: el badge ahora muestra **"N créditos"** junto al título,
+  desde el primer momento (el host lo pasa en `options.balance`) y se actualiza
+  con cada respuesta, cobro de locución y borrado de documento.
+- **El título del panel de visitante estaba oculto** por una regla CSS
+  invertida (`.visitor-chat-panel:not(.is-minimized) .visitor-chat-panel-title
+  { display: none; }`): con el panel abierto, el título no se veía. El panel
+  minimizado se oculta con `hidden`, así que la regla no servía para nada.
+- **Cabecera nueva**: título + créditos en un bloque a la izquierda
+  (`.visitor-chat-heading`) y los tres botones (minimizar, maximizar, borrar)
+  anclados a la derecha (`margin-left: auto`).
+- Verificado en producción (Chrome headless, 390x844): invitado → título
+  "Consultas legales" visible (112 px) con el badge "Créditos de cortesía" en la
+  misma línea y el último botón pegado al borde derecho (371 px = borde - padding);
+  con sesión → badge **"9940 créditos"** junto a "Asistente legal", visible, sin
+  errores de consola.
+- Commit: `29747d5` (publicado en `origin/main`).
+
 ## Próximo paso
 
 Cerrado. La fuente compartida se refresca sola cuando vence el TTL de 6 h.
