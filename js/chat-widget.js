@@ -28,8 +28,7 @@ import {
 import { playChime, soundsEnabled } from './sounds.js?v=2';
 import { typewrite } from './chat-typewriter.js?v=2';
 // The voice needs words, the screen needs digits: the speech engine rewrites
-// ONLY the text handed to the voice (the visible text and the /tts quote stay
-// untouched).
+// ONLY the text handed to the voice (the visible text stays untouched).
 import { speakableText } from './speech-numbers.js?v=1';
 
 // The conversation id lives in sessionStorage (per TAB, not per origin): in
@@ -68,10 +67,11 @@ export function useConversation(id) {
 }
 
 // ---- Auto-read (TTS) preference -------------------------------------------
-// Auto-read speaks every assistant answer with the FREE local speechSynthesis
-// path (never the paid /tts flow). The preference lives in localStorage under
-// 'aj:tts_auto', mirroring the sounds toggle: ABSENT key means enabled
-// (default ON), '1' enables, '0' disables.
+// Listening is FREE and LOCAL: the browser synthesizes the audio with the
+// speechSynthesis API, so nothing is charged and nothing is notified about
+// credits. The preference lives in localStorage under 'aj:tts_auto', mirroring
+// the sounds toggle: ABSENT key means enabled (default ON), '1' enables, '0'
+// disables.
 const TTS_AUTO_STORAGE_KEY = 'aj:tts_auto';
 
 /**
@@ -1640,66 +1640,39 @@ export function mountChat(container, options = {}) {
       }
     });
 
-    // — Escuchar: cotización server + confirm + cobro + Web Speech API —
-    audioBtn.addEventListener('click', async (e) => {
+    // — Listen: local Web Speech API (free, no charge) —
+    audioBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!voiceEnabled()) {
         updateVoiceControls(false);
         return;
       }
-      // Mientras habla: detener es gratis (y re-habilita los botones).
+      // While it speaks: another click stops the audio (and re-enables the
+      // buttons).
       if (window.speechSynthesis && speechSynthesis.speaking) {
         speechSynthesis.cancel();
         hideStopButton();
         enableTtsButtons();
         return;
       }
-      if (Date.now() < ttsCooldownUntil) return; // cooldown 10s anti-spam
 
-      // Selección de texto: si hay un FRAGMENTO seleccionado con el mouse
-      // DENTRO de esta burbuja, se reproduce solo ese fragmento; si no,
-      // la burbuja completa.
+      // Text selection: a FRAGMENT selected with the mouse INSIDE this bubble
+      // is spoken on its own; without a selection, the whole bubble is.
       let spoken = text;
-      let isFragment = false;
       try {
         const sel = window.getSelection();
         const insideBubble = sel && sel.rangeCount > 0 && sel.anchorNode && sel.focusNode
           && bubble.contains(sel.anchorNode) && bubble.contains(sel.focusNode);
         if (insideBubble && !sel.isCollapsed) {
           const frag = sel.toString().trim();
-          if (frag) { spoken = frag; isFragment = true; }
+          if (frag) { spoken = frag; }
         }
       } catch (_) { /* selección no disponible: burbuja completa */ }
 
-      const clean = cleanForSpeech(spoken);
-
-      // Skip POR BURBUJA: si marcó "no deseo" para este texto, cobra directo.
-      const skipConfirm = confirmSkipHas('aj:no-confirm-tts', clean);
-      if (skipConfirm) {
-        disableTtsButtons();
-        try {
-          const chargedDirect = await ttsCharge(clean, 'tts_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
-          if (chargedDirect && chargedDirect.success) {
-            if (typeof chargedDirect.new_balance === 'number') {
-              state.balance = chargedDirect.new_balance;
-              setBalanceBadge(chargedDirect.new_balance);
-              if (typeof options.onBalanceChange === 'function') options.onBalanceChange(chargedDirect.new_balance);
-            }
-            ttsCooldownUntil = Date.now() + 10000;
-            speakText(clean);
-          } else {
-            hideStopButton();
-            enableTtsButtons();
-            showErrorOverlay((chargedDirect && chargedDirect.error) || 'No se pudo autorizar la locución.');
-          }
-        } catch (err) {
-          hideStopButton();
-          enableTtsButtons();
-          showErrorOverlay('Error al autorizar: ' + err.message);
-        }
-        return;
-      }
-      await startTtsFlow(clean, isFragment);
+      // Listening is FREE and LOCAL: the browser synthesizes the audio, so
+      // there is no quote, no charge and no notification about credits.
+      disableTtsButtons();
+      speakText(cleanForSpeech(spoken));
     });
 
     // — Eliminar: SIEMPRE pide confirmación por modal (rojo, no recuperable,
@@ -1802,8 +1775,7 @@ export function mountChat(container, options = {}) {
     }, { once: false });
   }
 
-  // ---- TTS: cobro server-side + Web Speech API (nativa) ----
-  let ttsCooldownUntil = 0;
+  // ---- TTS: native Web Speech API, free (no charge) ----
 
   function syncTtsButtons(enabled) {
     document.querySelectorAll('.tts-btn').forEach((button) => {
@@ -1835,32 +1807,6 @@ export function mountChat(container, options = {}) {
     }
     hideStopButton();
     syncTtsButtons(enabled);
-  }
-
-  // Skip de confirm POR BURBUJA (hash del texto, solo sesión actual).
-  function hashText(t) {
-    let h = 5381;
-    for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
-    return 'h' + (h >>> 0).toString(16);
-  }
-  // Lee la lista de hashes de forma robusta: si el valor guardado es de un
-  // formato viejo o está corrupto (p.ej. '1'), se reinicia a lista vacía.
-  function confirmSkipList(key) {
-    try {
-      const v = JSON.parse(sessionStorage.getItem(key) || '[]');
-      return Array.isArray(v) ? v : [];
-    } catch (_) { return []; }
-  }
-  function confirmSkipHas(key, t) {
-    return confirmSkipList(key).includes(hashText(t));
-  }
-  function confirmSkipSet(key, t, on) {
-    try {
-      const hashes = confirmSkipList(key);
-      const h = hashText(t);
-      const next = on ? [...new Set([...hashes, h])] : hashes.filter(x => x !== h);
-      sessionStorage.setItem(key, JSON.stringify(next));
-    } catch (_) {}
   }
 
   // Headers de auth para fetch del widget: Bearer si hay JWT en localStorage
@@ -2119,7 +2065,7 @@ export function mountChat(container, options = {}) {
     showStopButton();
     const voice = pickBestVoice();
     // The voice reads WORDS ("$1.000" -> "mil pesos"): the text shown on screen
-    // and the text charged by /tts keep the original digits.
+    // keeps the original digits.
     const spoken = speakableText(text);
     const chunks = splitForSpeech(spoken, 200);
     speechSynthesis.cancel();
@@ -2147,144 +2093,6 @@ export function mountChat(container, options = {}) {
 
   function enableTtsButtons() {
     syncTtsButtons(voiceEnabled());
-  }
-
-  const cr = (n) => `${n} crédito${n === 1 ? '' : 's'}`;
-
-  async function ttsQuote(text) {
-    if (!voiceEnabled()) {
-      return { success: false, error: 'La voz está desactivada. Actívala para escuchar este mensaje.' };
-    }
-
-    const r = await fetch(apiUrl('/tts'), {
-      method: 'POST',
-      headers: authHeaders(),
-      credentials: 'include',
-      // Dev-only per-request heart: the quote must read the SAME wallet the
-      // panel's header shows (multi-heart local installs).
-      body: JSON.stringify({ text, quote: true, ...(options.extraBody || {}) })
-    });
-    return r.json();
-  }
-
-  async function ttsCharge(text, operationId) {
-    if (!voiceEnabled()) {
-      return { success: false, error: 'La voz está desactivada. Actívala para escuchar este mensaje.' };
-    }
-
-    const r = await fetch(apiUrl('/tts'), {
-      method: 'POST',
-      headers: authHeaders(),
-      credentials: 'include',
-      // Same heart override as /chat/completions (see sendQuestion): the
-      // locución debits the wallet of the chat that is speaking.
-      body: JSON.stringify({ text, operationId, ...(options.extraBody || {}) })
-    });
-    return r.json();
-  }
-
-  // Confirm TTS: overlay liviano con desglose oficial (server quote).
-  function openTtsConfirm(text, isFragment) {
-    if (!voiceEnabled()) return;
-
-    const overlay = el('div', {
-      class: 'fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4'
-    });
-    const box = el('div', { class: 'mx-4 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl' });
-    const totalEl = el('p', { class: 'text-sm font-medium text-sky-900' }, ['Calculando…']);
-    const detailEl = el('p', { class: 'mt-1 text-xs leading-relaxed text-sky-700' }, '');
-    box.append(
-      el('h3', { class: 'text-base font-semibold text-slate-900' }, [isFragment ? 'Escuchar fragmento seleccionado' : 'Escuchar mensaje']),
-      el('p', { class: 'mt-2 text-sm leading-relaxed text-slate-600' }, [
-        'La locución es una operación pagada. No reemplaza a un profesional: es solo una ayuda para acceder al contenido.'
-      ]),
-      el('div', { class: 'mt-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900' }, [totalEl, detailEl]),
-      (function () {
-        const label = el('label', {
-          class: 'mt-3 flex items-center gap-2 text-xs text-slate-600 select-none'
-        });
-        const cb = el('input', { type: 'checkbox', class: 'h-3.5 w-3.5 rounded border-slate-300 text-brand-600' });
-        cb.addEventListener('change', () => {
-          confirmSkipSet('aj:no-confirm-tts', text, cb.checked);
-        });
-        label.append(cb, document.createTextNode('No deseo recibir más esta notificación (solo en esta sesión)'));
-        return label;
-      })()
-    );
-    const actions = el('div', { class: 'mt-4 flex justify-end gap-2' });
-    const backBtn = el('button', {
-      type: 'button',
-      class: 'rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-400'
-    }, ['Volver']);
-    const okBtn = el('button', {
-      type: 'button',
-      class: 'inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700'
-    }, ['Escuchar']);
-    actions.append(backBtn, okBtn);
-    box.append(actions);
-    overlay.append(box);
-    document.body.append(overlay);
-    requestAnimationFrame(() => { overlay.classList.remove('hidden'); overlay.classList.add('flex'); });
-    backBtn.onclick = () => overlay.remove();
-    okBtn.onclick = async () => {
-      overlay.remove();
-      if (!voiceEnabled()) {
-        syncTtsButtons(false);
-        return;
-      }
-      disableTtsButtons();
-      try {
-        const charged = await ttsCharge(text, 'tts_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
-        if (charged && charged.success) {
-          if (typeof charged.new_balance === 'number') {
-            state.balance = charged.new_balance;
-            setBalanceBadge(charged.new_balance);
-            if (typeof options.onBalanceChange === 'function') options.onBalanceChange(charged.new_balance);
-          }
-          ttsCooldownUntil = Date.now() + 10000;
-          speakText(text);
-        } else {
-          // Cobro no autorizado (p.ej. 402): re-habilitar para que el
-          // usuario pueda reintentar tras recargar.
-          hideStopButton();
-          enableTtsButtons();
-          showErrorOverlay(charged.error || 'No se pudo autorizar la locución.');
-        }
-      } catch (err) {
-        hideStopButton();
-        enableTtsButtons();
-        showErrorOverlay('Error al autorizar: ' + err.message);
-      }
-    };
-    ttsQuote(text).then(q => {
-      if (!voiceEnabled()) {
-        overlay.remove();
-        syncTtsButtons(false);
-        return;
-      }
-      const p = q && q.success && q.pricing ? q.pricing : null;
-      if (!p) return;
-      totalEl.textContent = `Costo de escuchar: ${cr(p.total_credits)}`;
-      detailEl.textContent = `Base: ${cr(p.base_credits)} · Contenido: ${p.chars.toLocaleString('es-CL')} caracteres `
-        + `≈ ${p.tokens.toLocaleString('es-CL')} tokens → ${cr(p.token_credits)}`;
-    }).catch(() => {});
-  }
-
-  function showErrorOverlay(msg) {
-    const overlay = el('div', {
-      class: 'fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4'
-    });
-    const box = el('div', { class: 'mx-4 w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl' });
-    box.append(el('p', { class: 'text-sm text-slate-700' }, [msg]));
-    const ok = el('button', {
-      type: 'button',
-      class: 'mt-4 w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700'
-    }, ['Entendido']);
-    ok.onclick = () => overlay.remove();
-    box.append(ok);
-    overlay.append(box);
-    document.body.append(overlay);
-    requestAnimationFrame(() => { overlay.classList.remove('hidden'); overlay.classList.add('flex'); });
   }
 
   /**
@@ -2354,21 +2162,6 @@ export function mountChat(container, options = {}) {
       cancelBtn.onclick = () => done(false);
       okBtn.onclick = () => done(true);
     });
-  }
-
-  async function startTtsFlow(clean, isFragment) {
-    if (!voiceEnabled()) {
-      syncTtsButtons(false);
-      return;
-    }
-
-    try {
-      const q = await ttsQuote(clean);
-      if (!q.success) { showErrorOverlay(q.error || 'No se pudo cotizar la locución.'); return; }
-      openTtsConfirm(clean, isFragment);
-    } catch (err) {
-      showErrorOverlay('Error al cotizar: ' + err.message);
-    }
   }
 
   /**
@@ -2740,9 +2533,8 @@ export function mountChat(container, options = {}) {
 
       // Auto-read (opt-in from Perfil, default ON): speak the SAME answer
       // text the manual listen button would speak, via the FREE local
-      // speechSynthesis path — the paid /tts flow stays untouched. The
-      // floating #tts-stop-btn calls speechSynthesis.cancel(), so it also
-      // stops this auto-read.
+      // speechSynthesis path. The floating #tts-stop-btn calls
+      // speechSynthesis.cancel(), so it also stops this auto-read.
       if (voiceEnabled() && voiceAutoEnabled() && 'speechSynthesis' in window) {
         speakText(cleanForSpeech(answerText));
       }
