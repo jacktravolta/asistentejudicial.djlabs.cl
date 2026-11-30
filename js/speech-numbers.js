@@ -519,5 +519,10 @@ export function speakableText(text) {
   out = replaceMoney(out);
   out = replacePercentages(out);
   out = replacePlainNumbers(out);
-  return restore(out, store);
+  out = restore(out, store);
+  // La voz nunca lee una URL entera: se sustituye por "enlace", que el
+  // usuario puede pinchar en la pantalla. Así el locutor no deletrea
+  // direcciones largas.
+  out = out.replace(/https?:\/\/\S+/gi, 'enlace');
+  return out;
 }
