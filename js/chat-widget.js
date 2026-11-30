@@ -38,6 +38,7 @@ import { typewrite } from './chat-typewriter.js?v=2';
 // The voice needs words, the screen needs digits: the speech engine rewrites
 // ONLY the text handed to the voice (the visible text stays untouched).
 import { speakableText } from './speech-numbers.js?v=1';
+import { TTS_CHUNK_MAX, splitForSpeech, mergeShortChunks, halveForRetry } from './speech-chunks.js?v=1';
 
 // The conversation id lives in sessionStorage (per TAB, not per origin): in
 // memory it was lost on every reload, so the next message started a brand new
@@ -1811,6 +1812,11 @@ export function mountChat(container, options = {}) {
 
   // ---- TTS: native Web Speech API, free (no charge) ----
 
+  // Lectura en curso (cadena de utterances). El botón STOP la marca como
+  // cancelada: speechSynthesis.cancel() por sí solo no detiene la cadena,
+  // porque la siguiente utterance se pediría desde el onend de la anterior.
+  let ttsRun = null;
+
   function syncTtsButtons(enabled) {
     document.querySelectorAll('.tts-btn').forEach((button) => {
       const label = enabled ? 'Escuchar mensaje' : 'Voz desactivada';
@@ -1939,29 +1945,16 @@ export function mountChat(container, options = {}) {
   }
 
   // Chunking por oraciones: Chrome/Edge cortan utterances muy largas.
-  function splitForSpeech(text, maxLen) {
-    const sentences = text.split(/(?<=[.!?¿¡])\s+|\n+/);
-    const chunks = [];
-    let current = '';
-    for (const s of sentences) {
-      if ((current + ' ' + s).trim().length <= maxLen) {
-        current = (current + ' ' + s).trim();
-      } else {
-        if (current) chunks.push(current);
-        // Oración individual más larga que maxLen: cortar por palabras.
-        let rest = s;
-        while (rest.length > maxLen) {
-          let cut = rest.lastIndexOf(' ', maxLen);
-          if (cut < 20) cut = maxLen;
-          chunks.push(rest.slice(0, cut));
-          rest = rest.slice(cut).trim();
-        }
-        current = rest;
-      }
-    }
-    if (current) chunks.push(current);
-    return chunks.length ? chunks : [text];
-  }
+  //
+  // Las piezas, el fusión de fragmentos cortos y el reintento por mitades
+  // viven en ./speech-chunks.js (puras y testeables). El techo de 90
+  // caracteres (~7-9 s de habla) deja cada pieza bien por debajo del corte
+  // de Chrome (~15 s): medido, con 140 chars dos chunks fueron cortados a
+  // 15,4 s y 15,8 s, y con 200 chars la cola se colgó y el resto del texto NO
+  // se habló.
+  // Watchdog: por ENCIMA del corte de Chrome (~15 s) para no interrumpir una
+  // utterance sana, y bastante por debajo de "el usuario se cansó de esperar".
+  const TTS_WATCHDOG_MS = 18000;
 
   // Botón STOP flotante: visible solo mientras la locución suena.
   function showStopButton() {
@@ -1991,6 +1984,10 @@ export function mountChat(container, options = {}) {
     stopSvg.appendChild(rect);
     btn.append(stopSvg, document.createTextNode('Detener'));
     btn.onclick = () => {
+      // Cancelar la CADENA (no solo la utterance actual): sin esto, la
+      // siguiente pieza se pediría desde el onend de la cancelada y la voz
+      // seguiría hablando.
+      if (ttsRun) ttsRun.cancelled = true;
       speechSynthesis.cancel();
       hideStopButton();
       enableTtsButtons();
@@ -2095,29 +2092,94 @@ export function mountChat(container, options = {}) {
       syncTtsButtons(false);
       return false;
     }
+    if (!window.speechSynthesis) return false;
+
+    // Cancelar cualquier lectura anterior (y su cadena).
+    if (ttsRun) ttsRun.cancelled = true;
+    speechSynthesis.cancel();
 
     showStopButton();
     const voice = pickBestVoice();
     // The voice reads WORDS ("$1.000" -> "mil pesos"): the text shown on screen
     // keeps the original digits.
     const spoken = speakableText(text);
-    const chunks = splitForSpeech(spoken, 200);
-    speechSynthesis.cancel();
-    chunks.forEach((chunk, i) => {
-      const utter = new SpeechSynthesisUtterance(chunk);
+    const chunks = mergeShortChunks(splitForSpeech(spoken, TTS_CHUNK_MAX));
+
+    // Cadena de locución: UNA utterance a la vez. Encolar todas de golpe es lo
+    // que hacía Chrome perder el resto del texto: una utterance puede quedar
+    // sin onend NI onerror y la cola muere ahí para siempre.
+    const run = { cancelled: false, done: false };
+    ttsRun = run;
+
+    const queue = chunks.slice();
+
+    const finish = () => {
+      if (run.done) return;
+      run.done = true;
+      if (ttsRun === run) ttsRun = null;
+      enableTtsButtons();
+      hideStopButton();
+    };
+
+    const speakNext = () => {
+      if (run.cancelled) { finish(); return; }
+      const piece = queue.shift();
+      if (!piece) { finish(); return; }
+      speakPiece(piece, 0);
+    };
+
+    const speakPiece = (piece, depth) => {
+      if (run.cancelled) { finish(); return; }
+      const utter = new SpeechSynthesisUtterance(piece);
       utter.lang = voice ? voice.lang : 'es-ES';
       if (voice) utter.voice = voice;
       utter.rate = 1;
       utter.pitch = 1;
       utter.volume = 1;
-      if (i === chunks.length - 1) {
-        // El ÚLTIMO chunk re-habilita SIEMPRE (fin, error o interrupción).
-        utter.onend = () => { enableTtsButtons(); hideStopButton(); };
-        utter.onerror = () => { enableTtsButtons(); hideStopButton(); };
-      }
+
+      let settled = false;
+      const retryOrContinue = (text, level) => {
+        if (run.cancelled) { finish(); return; }
+        if (level < 1) {
+          const parts = halveForRetry(text);
+          if (parts.length) {
+            queue.unshift(...parts);
+            speakNext();
+            return;
+          }
+        }
+        speakNext();
+      };
+      // Watchdog: Chrome a veces abandona una utterance sin emitir ningún
+      // evento. Si no termina a tiempo, se parte en dos mitades y se reintenta
+      // (una sola vez); si vuelve a fallar, se sigue con la siguiente pieza
+      // para no cortar el resto del texto.
+      const limit = TTS_WATCHDOG_MS;
+      const watchdog = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { speechSynthesis.cancel(); } catch (_) { /* nada que hacer */ }
+        retryOrContinue(piece, depth);
+      }, limit);
+
+      utter.onend = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(watchdog);
+        speakNext();
+      };
+      utter.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(watchdog);
+        try { speechSynthesis.cancel(); } catch (_) { /* nada que hacer */ }
+        retryOrContinue(piece, depth);
+      };
       // speechSynthesis encola automáticamente: suenan en orden.
       speechSynthesis.speak(utter);
-    });
+    };
+
+    speakNext();
     return true;
   }
 
