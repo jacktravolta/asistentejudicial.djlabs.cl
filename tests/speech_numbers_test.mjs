@@ -55,7 +55,9 @@ const speakableCases = [
     expected: 'La Ley veintiún mil setecientos diecinueve, artículo ciento sesenta y uno,'
       + ' rige desde el dos mil veintiséis.',
   },
-  { input: 'https://ejemplo.cl/2026/11/29', expected: 'https://ejemplo.cl/2026/11/29' },
+  // La voz NUNCA lee una URL entera: el locutor dice "enlace" y la persona
+  // pincha el enlace en pantalla (decisión del dueño, commit 962fbd6).
+  { input: 'https://ejemplo.cl/2026/11/29', expected: 'enlace' },
   { input: 'IP 192.168.1.1', expected: 'IP 192.168.1.1' },
   { input: 'abc123', expected: 'abc123' },
 
