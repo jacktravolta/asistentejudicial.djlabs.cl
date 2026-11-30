@@ -49,10 +49,13 @@ const ICON_RESTORE = 'visitor-chat-icon-restore';
 const ICON_MAXIMIZE = 'visitor-chat-icon-maximize';
 const ICON_UNMAXIMIZE = 'visitor-chat-icon-unmaximize';
 
-// The greeting the widget renders when it mounts. It is a constant so the
-// panel can speak exactly the same text it puts on screen.
+// The greeting the widget renders when it mounts. It never promises courtesy
+// credits: the credit badge (setCredits) is the single source of truth for the
+// visitor's remaining balance, and it can legitimately read "Sin créditos de
+// cortesía hoy". The welcome message stays neutral so it never contradicts the
+// badge.
 const WELCOME_MESSAGE =
-  'Hola. Cuéntame tu consulta legal aquí. Si prefieres, también puedo ayudarte a dejar tus datos para agendar una reunión con el abogado de Fenix Legal. Tienes créditos de cortesía para conversar: los verás en el contador de arriba.';
+  'Hola. Cuéntame tu consulta legal aquí. Si prefieres, también puedo ayudarte a dejar tus datos para agendar una reunión con el abogado de Fenix Legal.';
 
 // Voice preferences owned by chat-widget.js (same storage keys): the master
 // gate and the auto-read gate. The panel reads them so the greeting stays
